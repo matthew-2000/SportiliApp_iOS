@@ -176,14 +176,8 @@ struct EsercizioView: View {
 
         let currentData = viewModel.data(for: currentKey)
         let sortedLogs = currentData?.sortedWeightLogs ?? []
-        let recentLogs = Array(sortedLogs.suffix(10))
         let sessions = viewModel.weightSessions[sessionKey] ?? []
-        let singleHistory: [WorkoutWeightHistoryEntry] = sortedLogs.map { .single($0) }
-        let sessionHistory: [WorkoutWeightHistoryEntry] = sessions.map { .session($0) }
-        let history: [WorkoutWeightHistoryEntry] = (singleHistory + sessionHistory).sorted { left, right in
-            if left.date == right.date { return left.id > right.id }
-            return left.date > right.date
-        }
+        let maxPoints = progressPoints(sessions: sessions, singles: sortedLogs, metric: .max)
         let prescribedReps = Self.exerciseParts(from: esercizio.name).count == 1 ? workoutRepetitions(from: esercizio.serie) : []
         let savedNote = currentData?.noteUtente ?? ""
         let isNoteDirty = noteInput != savedNote
@@ -221,8 +215,48 @@ struct EsercizioView: View {
                 PrescriptionCard(
                     serie: esercizio.serie,
                     riposo: esercizio.riposo,
-                    onStartTimer: { showTimerSheet = true }
+                    best: maxPoints.map(\.value).max()
                 )
+            }
+
+            Section {
+                if let last = lastTimeRows(sessions), (sortedLogs.last.map { last.session.date >= $0.date } ?? true) {
+                    LastTimeCard(session: last.session, rows: last.rows)
+                } else if let latest = sortedLogs.last {
+                    let previous = sortedLogs.dropLast().last
+                    LatestWeightSummary(
+                        label: sessions.isEmpty ? "Ultimo peso" : "Ultimo peso singolo",
+                        weight: formattedWeight(latest.weight),
+                        change: previous.map { weightChangeLabel(latest: latest.weight, previous: $0.weight) },
+                        isIncrease: latest.weight > (previous?.weight ?? latest.weight),
+                        date: Self.summaryDateFormatter.string(from: latest.date)
+                    )
+                } else {
+                    EmptyStateRow(
+                        title: "Nessun peso registrato",
+                        message: "Registra i pesi di oggi con il pulsante in basso.",
+                        systemImage: "scalemass"
+                    )
+                    .padding(.vertical, 6)
+                }
+                if let error = viewModel.weightSessionsError {
+                    Text(error).foregroundStyle(SportiliPalette.onCriticalContainer)
+                    Button("Riprova", action: viewModel.retryWeightSessions)
+                }
+            }
+
+            if !maxPoints.isEmpty {
+                Section {
+                    ProgressPreviewCard(points: maxPoints)
+                    NavigationLink {
+                        ExerciseProgressScreen(exerciseName: currentPartName, sessionKey: sessionKey,
+                                               exerciseKey: currentKey, model: viewModel, actions: actions)
+                    } label: {
+                        Text("Tutti i pesi e lo storico")
+                            .font(SportiliTypography.label)
+                            .foregroundStyle(SportiliPalette.primary)
+                    }
+                }
             }
 
             if let notePT = esercizio.notePT,
@@ -245,116 +279,53 @@ struct EsercizioView: View {
                 .id(currentKey)
             }
 
-            Section(header: Text("Pesi registrati").font(SportiliTypography.label)) {
-                if let latest = sortedLogs.last {
-                    let previous = sortedLogs.dropLast().last
-                    LatestWeightSummary(
-                        label: sessions.isEmpty ? "Ultimo peso" : "Ultimo peso singolo",
-                        weight: formattedWeight(latest.weight),
-                        change: previous.map { weightChangeLabel(latest: latest.weight, previous: $0.weight) },
-                        isIncrease: latest.weight > (previous?.weight ?? latest.weight),
-                        date: Self.summaryDateFormatter.string(from: latest.date)
-                    )
-                }
-                Button {
-                    if !prescribedReps.isEmpty {
-                        sessionEditor = WeightSessionEditorContext(key: sessionKey, name: currentPartName, reps: prescribedReps)
-                    } else {
-                        dialogExerciseKey = currentKey
-                        weightDialogMode = .create
-                        weightInput = ""
-                        weightError = nil
-                    }
-                } label: {
-                    Label(prescribedReps.isEmpty ? "Registra peso" : "Registra pesi per serie", systemImage: "plus.circle.fill")
-                        .font(SportiliTypography.label)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .disabled(!canManageData)
-                Button(prescribedReps.isEmpty ? "Registra pesi per serie" : "Registra un peso singolo") {
-                    if prescribedReps.isEmpty {
-                        sessionEditor = WeightSessionEditorContext(key: sessionKey, name: currentPartName, reps: [])
-                    } else {
-                        dialogExerciseKey = currentKey
-                        weightDialogMode = .create
-                        weightInput = ""
-                        weightError = nil
-                    }
-                }
-                .disabled(!canManageData)
-                if let error = viewModel.weightSessionsError {
-                    Text(error).foregroundStyle(SportiliPalette.onCriticalContainer)
-                    Button("Riprova", action: viewModel.retryWeightSessions)
-                }
-                if history.isEmpty {
-                    EmptyStateRow(
-                        title: "Nessun peso registrato",
-                        message: "Aggiungi il peso usato oggi con i pulsanti qui sopra.",
-                        systemImage: "scalemass"
-                    )
-                    .padding(.vertical, 6)
-                } else if !recentLogs.isEmpty {
-                    Text("Pesi singoli")
-                        .font(SportiliTypography.label)
-                    let chartData = recentLogs.enumerated().map { idx, log in
-                        UniformLog(id: idx, index: idx, date: log.date, weight: log.weight)
-                    }
-                    WeightProgressCard(data: chartData, dateFormatter: Self.logDateFormatter)
-                }
-
-                if !history.isEmpty {
-                    ForEach(history) { entry in
-                        switch entry {
-                        case .session(let session):
-                            WeightSessionHistoryRow(
-                                session: session,
-                                previous: sessions.last { $0.timestamp < session.timestamp && $0.matches(reps: session.sets.map(\.reps)) },
-                                onEdit: {
-                                    sessionEditor = WeightSessionEditorContext(key: sessionKey, name: currentPartName, reps: [], session: session)
-                                },
-                                onDelete: { completion in
-                                    viewModel.deleteWeightSession(for: sessionKey, id: session.id) { result in
-                                        // RTDB can remove the row optimistically before a denied write rolls back.
-                                        if case .failure(let failure) = result { showError(failure.localizedDescription) }
-                                        completion(result)
-                                    }
-                                }
-                            )
-                            .disabled(!canManageData)
-                        case .single(let log):
-                        WeightLogRow(
-                            date: Self.summaryDateFormatter.string(from: log.date),
-                            weight: "\(formattedWeight(log.weight)) kg"
-                        )
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
-                                deletionContext = WeightDeletionContext(record: log, exerciseKey: currentKey)
-                            } label: {
-                                Label("Elimina", systemImage: "trash")
-                                    .montserrat(size: 17)
-                            }
-
-                            Button {
-                                dialogExerciseKey = currentKey
-                                weightDialogMode = .edit(log)
-                                weightInput = editingString(for: log.weight)
-                                weightError = nil
-                            } label: {
-                                Label("Modifica", systemImage: "pencil")
-                                    .montserrat(size: 17)
-                            }
-                            .tint(.blue)
-                        }
-                        .disabled(!canManageData)
-                        }
-                    }
-                }
-            }
-
         }
         .listStyle(.insetGrouped)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 10) {
+                Button { showTimerSheet = true } label: {
+                    Label(esercizio.riposo?.trimmingCharacters(in: .whitespaces).isEmpty == false ? esercizio.riposo! : "Recupero",
+                          systemImage: "timer")
+                        .font(SportiliTypography.title)
+                        .foregroundStyle(SportiliPalette.onWarningContainer)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 52)
+                        .background(SportiliPalette.warningContainer,
+                                    in: RoundedRectangle(cornerRadius: SportiliShape.control, style: .continuous))
+                }
+                .accessibilityLabel("Avvia timer di recupero")
+                Button { openPrimaryEntry(prescribedReps: prescribedReps, sessionKey: sessionKey, partName: currentPartName, key: currentKey) } label: {
+                    Label(prescribedReps.isEmpty ? "Registra peso" : "Registra pesi", systemImage: "plus")
+                }
+                .buttonStyle(SportiliPrimaryButtonStyle())
+                .disabled(!canManageData)
+            }
+            .padding(.horizontal, SportiliSpacing.standard)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            .background(.bar)
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Menu {
+                    Button(prescribedReps.isEmpty ? "Registra pesi per serie" : "Registra un peso singolo") {
+                        if prescribedReps.isEmpty {
+                            sessionEditor = WeightSessionEditorContext(key: sessionKey, name: currentPartName, reps: [])
+                        } else {
+                            dialogExerciseKey = currentKey
+                            weightDialogMode = .create
+                            weightInput = ""
+                            weightError = nil
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").accessibilityLabel("Altre azioni")
+                }
+                .disabled(!canManageData)
+            }
+        }
         .fullScreenCover(isPresented: $showFullScreenImage) {
             Group {
                 if let image = imageLoader.image {
@@ -493,6 +464,17 @@ struct EsercizioView: View {
     }
 
     // MARK: - Helpers
+
+    private func openPrimaryEntry(prescribedReps: [Int], sessionKey: String, partName: String, key: String) {
+        if !prescribedReps.isEmpty {
+            sessionEditor = WeightSessionEditorContext(key: sessionKey, name: partName, reps: prescribedReps)
+        } else {
+            dialogExerciseKey = key
+            weightDialogMode = .create
+            weightInput = ""
+            weightError = nil
+        }
+    }
 
     private func loadExerciseImage(for partName: String) {
         guard autoLoadImage, !PreviewContext.isPreview else { return }

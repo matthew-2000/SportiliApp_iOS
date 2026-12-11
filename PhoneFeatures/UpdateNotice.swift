@@ -49,7 +49,7 @@ enum UpdateNotice {
     }
 }
 
-/// Reads the recommendation once and shows a dismissible alert when useful.
+/// Reads the recommendation once and shows a non-blocking, dismissible banner when useful.
 struct UpdateNoticeModifier: ViewModifier {
     typealias Fetch = (@escaping (Any?) -> Void) -> Void
 
@@ -64,19 +64,24 @@ struct UpdateNoticeModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onAppear(perform: check)
-            .alert(
-                "Aggiornamento disponibile",
-                isPresented: Binding(get: { recommendation != nil }, set: { if !$0 { postpone() } })
-            ) {
-                if let url = recommendation?.storeURL {
-                    Button("Aggiorna") { postpone(); openURL(url) }
+            .overlay(alignment: .bottom) {
+                if let recommendation {
+                    UpdateBanner(
+                        canOpenStore: recommendation.storeURL != nil,
+                        onUpdate: {
+                            let url = recommendation.storeURL
+                            postpone()
+                            if let url { openURL(url) }
+                        },
+                        onLater: { postpone() }
+                    )
+                    // Above the tab bar and the rest-timer bar.
+                    .padding(.horizontal, SportiliSpacing.standard)
+                    .padding(.bottom, 96)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                Button("Più tardi", role: .cancel) { postpone() }
-            } message: {
-                Text(recommendation?.storeURL == nil
-                     ? "È disponibile una nuova versione di SportiliApp sull'App Store. Puoi aggiornarla quando vuoi."
-                     : "È disponibile una nuova versione di SportiliApp. Puoi aggiornarla ora o continuare a usare questa.")
             }
+            .animation(.easeInOut(duration: 0.25), value: recommendation?.latestBuild)
     }
 
     private func check() {
@@ -108,4 +113,46 @@ struct UpdateNoticeModifier: ViewModifier {
 
 extension View {
     func updateNotice() -> some View { modifier(UpdateNoticeModifier()) }
+}
+
+/// Info-coloured card that never blocks the app: "Aggiorna" or close ("Più tardi").
+private struct UpdateBanner: View {
+    let canOpenStore: Bool
+    let onUpdate: () -> Void
+    let onLater: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: SportiliSpacing.small) {
+            Image(systemName: "arrow.down.app.fill")
+                .font(.title2)
+                .foregroundStyle(SportiliPalette.onInfoContainer)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Aggiornamento disponibile")
+                    .font(SportiliTypography.label)
+                Text(canOpenStore ? "Puoi aggiornare ora o più tardi." : "Trovi la nuova versione sull'App Store.")
+                    .font(SportiliTypography.bodySmall)
+            }
+            .foregroundStyle(SportiliPalette.onInfoContainer)
+            Spacer(minLength: 0)
+            if canOpenStore {
+                Button("Aggiorna", action: onUpdate)
+                    .font(SportiliTypography.label)
+                    .buttonStyle(.borderedProminent)
+                    .tint(SportiliPalette.onInfoContainer)
+            }
+            Button(action: onLater) {
+                Image(systemName: "xmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(SportiliPalette.onInfoContainer)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Più tardi")
+        }
+        .padding(.leading, SportiliSpacing.standard)
+        .padding(.vertical, 6)
+        .background(SportiliPalette.infoContainer, in: RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+        .accessibilityElement(children: .contain)
+    }
 }

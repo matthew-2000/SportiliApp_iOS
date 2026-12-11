@@ -13,6 +13,13 @@ struct AlertsView: View {
         return formatter
     }()
 
+    static let shortDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "d MMM"
+        formatter.locale = Locale(identifier: "it_IT")
+        return formatter
+    }()
+
     init(viewModel: AlertsViewModel = AlertsViewModel()) {
         _viewModel = StateObject(wrappedValue: viewModel)
     }
@@ -28,41 +35,38 @@ struct AlertsView: View {
                 AlertsEmptyState()
             } else {
                 List {
-                    ForEach(Self.urgencyOrder, id: \.rawValue) { urgency in
-                        let alerts = viewModel.alerts.filter { $0.urgenza == urgency }
-
-                        if !alerts.isEmpty {
-                            Section {
-                                ForEach(alerts) { alert in
-                                    AlertRow(alert: alert)
-                                        .listRowInsets(
-                                            EdgeInsets(
-                                                top: SportiliSpacing.compact,
-                                                leading: SportiliSpacing.standard,
-                                                bottom: SportiliSpacing.compact,
-                                                trailing: SportiliSpacing.standard
-                                            )
-                                        )
-                                        .listRowSeparator(.hidden)
-                                        .listRowBackground(Color.clear)
-                                }
-                            } header: {
-                                Label(urgency.sectionTitle, systemImage: urgency.iconName)
-                                    .font(SportiliTypography.label)
-                                    .foregroundStyle(urgency.foregroundColor)
-                                    .textCase(nil)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
+                    let sorted = viewModel.alerts.sorted {
+                        (Self.urgencyOrder.firstIndex(of: $0.urgenza) ?? 9) < (Self.urgencyOrder.firstIndex(of: $1.urgenza) ?? 9)
+                    }
+                    Section {
+                        ForEach(sorted) { alert in
+                            AlertRow(alert: alert)
+                                .listRowInsets(
+                                    EdgeInsets(
+                                        top: SportiliSpacing.compact,
+                                        leading: SportiliSpacing.standard,
+                                        bottom: SportiliSpacing.compact,
+                                        trailing: SportiliSpacing.standard
+                                    )
+                                )
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
                         }
+                    } header: {
+                        Text(sorted.count == 1 ? "1 avviso dalla palestra" : "\(sorted.count) avvisi dalla palestra")
+                            .font(SportiliTypography.label)
+                            .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                            .textCase(nil)
                     }
                 }
-                .listStyle(.insetGrouped)
+                .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .background(SportiliPalette.background)
             }
         }
         .background(SportiliPalette.background)
         .navigationTitle(Text("Avvisi"))
+        .navigationBarTitleDisplayMode(.large)
     }
 }
 
@@ -122,8 +126,25 @@ private struct AlertRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SportiliSpacing.small) {
+            HStack(alignment: .center) {
+                if let pill = alert.urgenza.pillTitle {
+                    Label(pill, systemImage: alert.urgenza.iconName)
+                        .font(SportiliTypography.labelSmall)
+                        .foregroundStyle(alert.urgenza.foregroundColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(alert.urgenza.containerColor, in: Capsule())
+                }
+                Spacer(minLength: 8)
+                if let scadenza = alert.scadenza {
+                    Text("Scade il \(AlertsView.shortDateFormatter.string(from: scadenza))")
+                        .font(SportiliTypography.metadata)
+                        .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                }
+            }
+
             Text(alert.titolo)
-                .font(SportiliTypography.titleLarge)
+                .font(SportiliTypography.title)
                 .foregroundStyle(SportiliPalette.onSurface)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -131,40 +152,45 @@ private struct AlertRow: View {
                 .foregroundStyle(SportiliPalette.onSurface)
                 .font(SportiliTypography.body)
                 .fixedSize(horizontal: false, vertical: true)
-
-            if let scadenza = alert.scadenza {
-                expiryLabel(for: scadenza)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(SportiliSpacing.standard)
         .background(
-            RoundedRectangle(cornerRadius: SportiliShape.container)
+            RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous)
                 .fill(SportiliPalette.surface)
-                .shadow(color: Color.black.opacity(0.05), radius: 6, x: 0, y: 3)
         )
+        .overlay(alignment: .leading) {
+            if alert.urgenza == .alta {
+                Rectangle()
+                    .fill(SportiliPalette.onCriticalContainer)
+                    .frame(width: 4)
+            }
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous)
+                .stroke(SportiliPalette.surfaceMuted, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityValue(alert.urgenza.sectionTitle)
-    }
-
-    private func expiryLabel(for date: Date) -> some View {
-        Label(
-            "Scade il \(AlertsView.dateFormatter.string(from: date))",
-            systemImage: "calendar"
-        )
-        .foregroundStyle(SportiliPalette.onSurfaceMuted)
-        .font(SportiliTypography.metadata)
     }
 }
 
 private extension UserAlert.Urgency {
-    var sectionTitle: String {
+    var pillTitle: String? {
         switch self {
-        case .alta: return "Priorità alta"
-        case .media: return "Priorità media"
-        case .bassa: return "Priorità bassa"
-        case .nessuna: return "Senza priorità"
+        case .alta: return "Importante"
+        case .media: return "Da sapere"
+        case .bassa: return "Info"
+        case .nessuna: return nil
+        }
+    }
+
+    var containerColor: Color {
+        switch self {
+        case .nessuna: return SportiliPalette.surfaceMuted
+        case .bassa: return SportiliPalette.infoContainer
+        case .media: return SportiliPalette.warningContainer
+        case .alta: return SportiliPalette.criticalContainer
         }
     }
 

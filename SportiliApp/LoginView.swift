@@ -60,28 +60,25 @@ struct LoginView: View {
     }
 
     private func brand(compact: Bool) -> some View {
-        VStack(spacing: SportiliSpacing.compact) {
-            if compact {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: SportiliSpacing.small) {
-                        brandIcon(size: 48)
-                        Text("SportiliApp")
-                            .font(SportiliTypography.headline)
-                            .fixedSize(horizontal: true, vertical: true)
-                    }
-                    VStack(spacing: SportiliSpacing.compact) {
-                        brandIcon(size: 48)
-                        Text("SportiliApp")
-                            .font(SportiliTypography.headline)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-            } else {
-                brandIcon(size: 88)
+        VStack(alignment: .leading, spacing: compact ? SportiliSpacing.compact : SportiliSpacing.standard) {
+            HStack(spacing: SportiliSpacing.small) {
+                brandIcon(size: compact ? 44 : 64)
                 Text("SportiliApp")
-                    .font(SportiliTypography.headline)
+                    .font(SportiliTypography.title)
+                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
+            }
+            Text("Allenati con la tua scheda")
+                .font(.custom("Montserrat-Bold", size: compact ? 26 : 32, relativeTo: .largeTitle))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if !compact {
+                Text("Esercizi, pesi e recuperi preparati dal tuo trainer, sempre con te.")
+                    .font(SportiliTypography.body)
+                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func brandIcon(size: CGFloat) -> some View {
@@ -89,6 +86,7 @@ struct LoginView: View {
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -98,14 +96,15 @@ struct LoginView: View {
                 Text("Codice di accesso")
                     .font(SportiliTypography.label)
 
-                TextField("Inserisci il codice", text: $code)
-                    .font(SportiliTypography.body)
+                TextField("Il tuo codice", text: $code)
+                    .font(.custom("Montserrat-SemiBold", size: 22, relativeTo: .title2))
+                    .tracking(code.isEmpty ? 0 : 3)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
                     .focused($isCodeFocused)
                     .padding(.horizontal, SportiliSpacing.standard)
-                    .padding(.vertical, 14)
+                    .padding(.vertical, 16)
                     .background(SportiliPalette.surface)
                     .clipShape(RoundedRectangle(cornerRadius: SportiliShape.control, style: .continuous))
                     .overlay {
@@ -143,6 +142,7 @@ struct LoginView: View {
                                 .tint(SportiliPalette.onPrimary)
                         }
                     }
+                    .frame(minHeight: 32)
                 }
                 .buttonStyle(SportiliPrimaryButtonStyle())
                 .disabled(login.isLoading)

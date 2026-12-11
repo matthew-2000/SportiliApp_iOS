@@ -103,7 +103,8 @@ struct ExerciseVariationPicker: View {
 struct PrescriptionCard: View {
     let serie: String
     let riposo: String?
-    let onStartTimer: () -> Void
+    var onStartTimer: (() -> Void)? = nil
+    var best: Double? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var rest: String? {
@@ -120,15 +121,17 @@ struct PrescriptionCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Button(action: onStartTimer) {
-                HStack(spacing: SportiliSpacing.compact) {
-                    Image(systemName: "timer")
-                        .accessibilityHidden(true)
-                    Text("Apri timer di recupero")
-                        .fixedSize(horizontal: false, vertical: true)
+            if let onStartTimer {
+                Button(action: onStartTimer) {
+                    HStack(spacing: SportiliSpacing.compact) {
+                        Image(systemName: "timer")
+                            .accessibilityHidden(true)
+                        Text("Apri timer di recupero")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .buttonStyle(SportiliPrimaryButtonStyle())
             }
-            .buttonStyle(SportiliPrimaryButtonStyle())
         }
         .padding(.vertical, SportiliSpacing.extraSmall)
     }
@@ -139,6 +142,10 @@ struct PrescriptionCard: View {
              background: SportiliPalette.warningContainer, foreground: SportiliPalette.onWarningContainer)
         if let rest {
             tile(label: "Recupero", value: rest,
+                 background: SportiliPalette.surfaceMuted, foreground: SportiliPalette.onSurface)
+        }
+        if let best {
+            tile(label: "Record", value: "\(formatKg(best)) kg",
                  background: SportiliPalette.surfaceMuted, foreground: SportiliPalette.onSurface)
         }
     }

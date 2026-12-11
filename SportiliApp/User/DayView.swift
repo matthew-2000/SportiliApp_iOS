@@ -9,30 +9,52 @@ import SwiftUI
 
 struct DayView: View {
     @State var day: Giorno
-    var detailViewModel: ExerciseDetailViewModel? = nil
     var imageLoaderFactory: () -> ImageLoader = { ImageLoader() }
     var autoLoadImages: Bool = true
-    
+    /// One model for the whole day: the rows show which exercises already have weights today.
+    @StateObject private var progressModel: ExerciseDetailViewModel
+
+    init(
+        day: Giorno,
+        detailViewModel: ExerciseDetailViewModel? = nil,
+        imageLoaderFactory: @escaping () -> ImageLoader = { ImageLoader() },
+        autoLoadImages: Bool = true
+    ) {
+        _day = State(initialValue: day)
+        self.imageLoaderFactory = imageLoaderFactory
+        self.autoLoadImages = autoLoadImages
+        let code = UserDefaults.standard.string(forKey: "code") ?? ""
+        _progressModel = StateObject(wrappedValue: detailViewModel ?? ExerciseDetailViewModel(userCode: code))
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            
+        let exercises = day.gruppiMuscolari.flatMap(\.esercizi)
+        let doneCount = exercises.filter { isLoggedToday($0) }.count
+
+        ScrollViewReader { proxy in
             List {
-                Text(daySummary)
-                    .font(SportiliTypography.bodySmall)
-                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
+                DayProgressHeader(
+                    summary: daySummary,
+                    done: doneCount,
+                    total: exercises.count,
+                    groups: day.gruppiMuscolari.map { ($0.id, $0.nome) },
+                    onJump: { id in withAnimation { proxy.scrollTo(id, anchor: .top) } }
+                )
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
+
                 ForEach(day.gruppiMuscolari, id: \.id) { gruppo in
-                    Section(header: GruppoRow(gruppo: gruppo)) {
+                    Section(header: GruppoRow(gruppo: gruppo).id(gruppo.id)) {
                         ForEach(gruppo.esercizi, id: \.id) { esercizio in
+                            let done = isLoggedToday(esercizio)
                             NavigationLink(
                                 destination: EsercizioView(
                                     giornoId: day.id,
                                     gruppoId: gruppo.id,
                                     esercizioId: esercizio.id,
                                     esercizio: esercizio,
-                                    viewModel: detailViewModel,
+                                    viewModel: progressModel,
                                     imageLoader: imageLoaderFactory(),
                                     autoLoadImage: autoLoadImages
                                 )
@@ -43,8 +65,18 @@ struct DayView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous)
-                                            .stroke(SportiliPalette.surfaceMuted, lineWidth: 1)
+                                            .stroke(done ? SportiliPalette.onSuccessContainer.opacity(0.5) : SportiliPalette.surfaceMuted,
+                                                    lineWidth: done ? 1.5 : 1)
                                     )
+                                    .overlay(alignment: .topTrailing) {
+                                        if done {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.system(size: 20))
+                                                .foregroundStyle(SportiliPalette.onSuccessContainer)
+                                                .padding(8)
+                                                .accessibilityLabel("Pesi registrati oggi")
+                                        }
+                                    }
                             }
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
@@ -65,10 +97,75 @@ struct DayView: View {
         .navigationBarTitleDisplayMode(.large)
     }
 
+    private func isLoggedToday(_ esercizio: Esercizio) -> Bool {
+        isExerciseLoggedToday(
+            names: exerciseNameParts(from: esercizio.name),
+            sessions: { progressModel.weightSessions[ExerciseDetailViewModel.makeExerciseKey(from: $0)] ?? [] },
+            singles: { progressModel.data(for: progressModel.exerciseKey(from: $0))?.sortedWeightLogs ?? [] }
+        )
+    }
+
     private var daySummary: String {
         let groups = day.gruppiMuscolari.count
         let exercises = day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count }
         return "\(groups == 1 ? "1 gruppo" : "\(groups) gruppi") · \(exercises == 1 ? "1 esercizio" : "\(exercises) esercizi")"
+    }
+}
+
+/// True when any part of the exercise has a weight session or a single weight dated today.
+func isExerciseLoggedToday(
+    names: [String],
+    sessions: (String) -> [WorkoutWeightSession],
+    singles: (String) -> [WeightLog],
+    now: Date = Date(),
+    calendar: Calendar = .current
+) -> Bool {
+    names.contains { name in
+        sessions(name).contains { calendar.isDate($0.date, inSameDayAs: now) }
+            || singles(name).contains { calendar.isDate($0.date, inSameDayAs: now) }
+    }
+}
+
+private struct DayProgressHeader: View {
+    let summary: String
+    let done: Int
+    let total: Int
+    let groups: [(id: String, name: String)]
+    let onJump: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(summary)
+                .font(SportiliTypography.bodySmall)
+                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+            if total > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Oggi: \(done) di \(total) esercizi con pesi")
+                        .font(SportiliTypography.label)
+                    ProgressView(value: Double(done), total: Double(total))
+                        .tint(SportiliPalette.brandAccent)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if groups.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(groups, id: \.id) { group in
+                            Button { onJump(group.id) } label: {
+                                Text(group.name)
+                                    .font(SportiliTypography.labelSmall)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 36)
+                                    .background(SportiliPalette.surfaceMuted, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Vai al gruppo")
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 

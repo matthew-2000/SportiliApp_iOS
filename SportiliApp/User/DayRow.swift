@@ -53,9 +53,10 @@ struct DayRow: View {
         if let position {
             Text("\(position)")
                 .font(SportiliTypography.titleLarge)
-                .foregroundStyle(SportiliPalette.primary)
+                .foregroundStyle(isLastOpened ? SportiliPalette.onBrandAccent : SportiliPalette.primary)
                 .frame(width: 44, height: 44)
-                .background(SportiliPalette.surfaceMuted, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(isLastOpened ? SportiliPalette.brandAccent : SportiliPalette.surfaceMuted,
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         } else {
             Image(systemName: "figure.strengthtraining.traditional")
                 .font(.title3.weight(.semibold))

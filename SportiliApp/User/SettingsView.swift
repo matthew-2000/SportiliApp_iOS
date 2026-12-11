@@ -7,6 +7,7 @@
 
 import FirebaseAuth
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     private struct PresentedError: Identifiable {
@@ -18,6 +19,11 @@ struct SettingsView: View {
     @State private var isLoggedOut = false
     @State private var isLogoutConfirmationPresented = false
     @State private var presentedError: PresentedError?
+    @State private var isCodeVisible = false
+    @State private var showsCopied = false
+    @State private var showReportProblem = false
+    @State private var reportWasSent = false
+    @State private var reportIsQueued = false
     @Environment(\.openURL) private var openURL
     @Environment(\.sizeCategory) private var sizeCategory
 
@@ -25,13 +31,16 @@ struct SettingsView: View {
     private let buildNumber: String
     private let signOut: () throws -> Void
     private let clearSessionDefaults: () -> Void
+    private let previewUserName: String?
 
     init(
         appVersion: String = SettingsView.bundleValue(for: "CFBundleShortVersionString"),
         buildNumber: String = SettingsView.bundleValue(for: "CFBundleVersion"),
         signOut: @escaping () throws -> Void = { try Auth.auth().signOut() },
-        clearSessionDefaults: @escaping () -> Void = SettingsView.resetSessionDefaults
+        clearSessionDefaults: @escaping () -> Void = SettingsView.resetSessionDefaults,
+        previewUserName: String? = nil
     ) {
+        self.previewUserName = previewUserName
         self.appVersion = appVersion
         self.buildNumber = buildNumber
         self.signOut = signOut
@@ -41,49 +50,44 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                if sizeCategory.isAccessibilityCategory {
-                    VStack(alignment: .leading, spacing: SportiliSpacing.small) {
-                        contactIcon
-                        contactDetails
+                ProfileCard(name: userName(), code: userCode, isCodeVisible: $isCodeVisible, onCopy: copyCode)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+
+            Section {
+                rowButton(title: "Via Valle, 22 · Monteforte Irpino", subtitle: "Apri in Mappe", icon: "mappin.and.ellipse",
+                          url: "https://maps.apple.com/?q=Palestra%20Sportilia&address=Via%20Valle%2022,%2083024%20Monteforte%20Irpino%20AV",
+                          name: "Mappe")
+                rowButton(title: "338 7731977", subtitle: "Chiama la palestra", icon: "phone.fill",
+                          url: "tel:3387731977", name: "Telefono")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        socialChip("Instagram", icon: "camera.fill", url: "https://www.instagram.com/sportiliacentrofitness")
+                        socialChip("Facebook", icon: "person.2.fill", url: "https://www.facebook.com/centrofitness.sportilia")
+                        socialChip("TikTok", icon: "music.note", url: "https://www.tiktok.com/@palestrasportilia")
+                        socialChip("Sito web", icon: "globe", url: "https://www.palestrasportilia.it")
                     }
-                    .accessibilityElement(children: .combine)
-                } else {
-                    Label { contactDetails } icon: { contactIcon }
-                        .accessibilityElement(children: .combine)
+                    .padding(.vertical, 4)
                 }
             } header: {
-                sectionHeader("Informazioni e contatti")
+                sectionHeader("Palestra Sportilia")
             }
 
             Section {
-                externalLinkRow(
-                    title: "Instagram",
-                    icon: "camera.fill",
-                    url: "https://www.instagram.com/sportiliacentrofitness"
-                )
-
-                externalLinkRow(
-                    title: "Facebook",
-                    icon: "person.2.fill",
-                    url: "https://www.facebook.com/centrofitness.sportilia"
-                )
-
-                externalLinkRow(
-                    title: "TikTok",
-                    icon: "music.note",
-                    url: "https://www.tiktok.com/@palestrasportilia"
-                )
-
-                externalLinkRow(
-                    title: "Sito web",
-                    icon: "globe",
-                    url: "https://www.palestrasportilia.it"
-                )
+                Button { showReportProblem = true } label: {
+                    SettingsActionLabel(title: "Segnala un problema", icon: "exclamationmark.bubble")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(SportiliPalette.onSurface)
             } header: {
-                sectionHeader("Link esterni")
+                sectionHeader("Scheda")
             }
 
             Section {
+                versionRow("Versione", value: appVersion)
+                versionRow("Build", value: buildNumber)
                 Button(role: .destructive) {
                     isLogoutConfirmationPresented = true
                 } label: {
@@ -94,14 +98,7 @@ struct SettingsView: View {
                 }
                 .accessibilityHint("Richiede conferma prima di terminare la sessione")
             } header: {
-                sectionHeader("Sessione")
-            }
-
-            Section {
-                versionRow("Versione", value: appVersion)
-                versionRow("Build", value: buildNumber)
-            } header: {
-                sectionHeader("Versione e build")
+                sectionHeader("App")
             }
 
             Section {
@@ -109,6 +106,7 @@ struct SettingsView: View {
                     .font(SportiliTypography.bodySmall)
                     .foregroundStyle(SportiliPalette.onSurfaceMuted)
                     .frame(maxWidth: .infinity, alignment: .center)
+                    .listRowBackground(Color.clear)
             }
         }
         .font(SportiliTypography.body)
@@ -136,23 +134,95 @@ struct SettingsView: View {
         .fullScreenCover(isPresented: $isLoggedOut) {
             LoginView()
         }
-    }
-
-    private var contactIcon: some View {
-        Image(systemName: "mappin.and.ellipse")
-            .foregroundStyle(SportiliPalette.primary)
-            .accessibilityHidden(true)
-    }
-
-    private var contactDetails: some View {
-        VStack(alignment: .leading, spacing: SportiliSpacing.compact) {
-            Text("Palestra Sportilia")
-                .font(SportiliTypography.label)
-            Text("Via Valle, 22\n83024 Monteforte Irpino (AV)\n338 7731977")
-                .font(SportiliTypography.bodySmall)
-                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+        .sheet(isPresented: $showReportProblem) {
+            ReportProblemSheet(
+                userCode: userCode,
+                userName: userName(),
+                onSent: { queued in reportIsQueued = queued; reportWasSent = true }
+            )
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .alert(reportIsQueued ? "Segnalazione in attesa" : "Segnalazione inviata", isPresented: $reportWasSent) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(reportIsQueued
+                 ? "Sei offline: la segnalazione verrà inviata appena torni online."
+                 : "Il trainer riceverà la tua segnalazione.")
+        }
+        .overlay(alignment: .bottom) {
+            if showsCopied {
+                Text("Codice copiato")
+                    .font(SportiliTypography.label)
+                    .foregroundStyle(SportiliPalette.onHeroSurface)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(SportiliPalette.heroSurface, in: Capsule())
+                    .padding(.bottom, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+
+    private var userCode: String? { UserDefaults.standard.string(forKey: "code") }
+
+    private func userName() -> String? {
+        if let previewUserName { return previewUserName }
+        return Auth.auth().currentUser?.displayName
+    }
+
+    private func copyCode() {
+        guard let userCode, !userCode.isEmpty else { return }
+        UIPasteboard.general.string = userCode
+        UIAccessibility.post(notification: .announcement, argument: "Codice copiato")
+        withAnimation { showsCopied = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { withAnimation { showsCopied = false } }
+    }
+
+    private func socialChip(_ title: String, icon: String, url: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            Label(title, systemImage: icon)
+                .font(SportiliTypography.labelSmall)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .background(SportiliPalette.surfaceMuted, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(SportiliPalette.onSurface)
+        .environment(\.openURL, OpenURLAction { destination in
+            openURL(destination) { accepted in
+                guard !accepted else { return }
+                DispatchQueue.main.async { showLinkError(for: title) }
+            }
+            return .handled
+        })
+        .accessibilityHint("Apre \(title) fuori dall’app")
+    }
+
+    private func rowButton(title: String, subtitle: String, icon: String, url: String, name: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            HStack(spacing: SportiliSpacing.small) {
+                Image(systemName: icon)
+                    .foregroundStyle(SportiliPalette.primary)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(SportiliTypography.label).foregroundStyle(SportiliPalette.onSurface)
+                    Text(subtitle).font(SportiliTypography.bodySmall).foregroundStyle(SportiliPalette.onSurfaceMuted)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right")
+                    .font(SportiliTypography.metadata)
+                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .environment(\.openURL, OpenURLAction { destination in
+            openURL(destination) { accepted in
+                guard !accepted else { return }
+                DispatchQueue.main.async { showLinkError(for: name) }
+            }
+            return .handled
+        })
     }
 
     private func sectionHeader(_ title: String) -> some View {
@@ -161,26 +231,6 @@ struct SettingsView: View {
             .foregroundStyle(SportiliPalette.onSurfaceMuted)
             .textCase(nil)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder
-    private func externalLinkRow(title: String, icon: String, url: String) -> some View {
-        if let destination = URL(string: url) {
-            Link(destination: destination) {
-                SettingsActionLabel(title: title, icon: icon, isExternal: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .foregroundStyle(SportiliPalette.primary)
-            .environment(\.openURL, OpenURLAction { destination in
-                openURL(destination) { accepted in
-                    guard !accepted else { return }
-                    DispatchQueue.main.async { showLinkError(for: title) }
-                }
-                return .handled
-            })
-            .accessibilityHint("Apre \(title) fuori dall’app")
-        }
     }
 
     @ViewBuilder
@@ -229,6 +279,70 @@ struct SettingsView: View {
     private static func resetSessionDefaults() {
         let defaults = UserDefaults.standard
         ["code", "isAdmin"].forEach(defaults.removeObject(forKey:))
+    }
+}
+
+/// Dark profile card: initials, name and the access code with Mostra/Copia.
+private struct ProfileCard: View {
+    let name: String?
+    let code: String?
+    @Binding var isCodeVisible: Bool
+    let onCopy: () -> Void
+
+    private var initials: String {
+        let parts = (name ?? "").split(separator: " ").prefix(2)
+        let letters = parts.compactMap(\.first).map { String($0).uppercased() }.joined()
+        return letters.isEmpty ? "S" : letters
+    }
+
+    private var hasCode: Bool { !(code ?? "").isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SportiliSpacing.standard) {
+            HStack(spacing: SportiliSpacing.standard) {
+                Text(initials)
+                    .font(SportiliTypography.titleLarge)
+                    .foregroundStyle(SportiliPalette.onBrandAccent)
+                    .frame(width: 52, height: 52)
+                    .background(SportiliPalette.brandAccent, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name ?? "Il tuo profilo")
+                        .font(SportiliTypography.titleLarge)
+                        .foregroundStyle(SportiliPalette.onHeroSurface)
+                    Text("Palestra Sportilia")
+                        .font(SportiliTypography.bodySmall)
+                        .foregroundStyle(SportiliPalette.onHeroMuted)
+                }
+            }
+            HStack(spacing: SportiliSpacing.small) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Il tuo codice")
+                        .font(SportiliTypography.labelSmall)
+                        .foregroundStyle(SportiliPalette.onHeroMuted)
+                    Text(UserCodeCard.displayed(code: code, visible: isCodeVisible))
+                        .font(.custom("Montserrat-Bold", size: 20, relativeTo: .title3))
+                        .tracking(2)
+                        .foregroundStyle(SportiliPalette.onHeroSurface)
+                        .accessibilityLabel(isCodeVisible || !hasCode ? UserCodeCard.displayed(code: code, visible: true) : "Codice nascosto")
+                }
+                Spacer(minLength: 0)
+                Button(isCodeVisible ? "Nascondi" : "Mostra") { isCodeVisible.toggle() }
+                    .buttonStyle(.bordered)
+                    .tint(SportiliPalette.onHeroSurface)
+                    .disabled(!hasCode)
+                Button { onCopy() } label: { Label("Copia", systemImage: "doc.on.doc") }
+                    .buttonStyle(.borderedProminent)
+                    .tint(SportiliPalette.brandAccent)
+                    .foregroundStyle(SportiliPalette.onBrandAccent)
+                    .disabled(!hasCode)
+            }
+            .font(SportiliTypography.label)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SportiliPalette.heroSurface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .environment(\.colorScheme, .dark)
     }
 }
 

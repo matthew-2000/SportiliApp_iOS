@@ -31,6 +31,10 @@ struct WeightSetDraft: Identifiable, Equatable {
     }
 }
 
+enum WeightStep {
+    static let kg = 2.5
+}
+
 struct WeightSessionEditor: View {
     let context: WeightSessionEditorContext
     @ObservedObject var model: ExerciseDetailViewModel
@@ -60,49 +64,109 @@ struct WeightSessionEditor: View {
         return model.weightSessions[context.key]?.last { $0.matches(reps: reps) && $0.id != sessionID }
     }
 
+    /// The set at the same position in the last saved session, shown as "Ultima volta".
+    private func lastSet(at index: Int) -> WorkoutWeightSet? {
+        guard let sessions = model.weightSessions[context.key] else { return nil }
+        let previous = lastCompatible ?? sessions.last { $0.id != sessionID }
+        guard let previous, previous.sets.indices.contains(index) else { return nil }
+        return previous.sets[index]
+    }
+
+    private func stepperRow(
+        title: String,
+        text: Binding<String>,
+        keyboard: UIKeyboardType,
+        label: String,
+        minus: @escaping () -> Void,
+        plus: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 12) {
+            Text(title).font(SportiliTypography.bodySmall).foregroundStyle(SportiliPalette.onSurfaceMuted)
+            Spacer()
+            Button(action: minus) {
+                Image(systemName: "minus").frame(width: 44, height: 44)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .accessibilityLabel("Diminuisci \(label.lowercased())")
+            TextField(title, text: text)
+                .keyboardType(keyboard)
+                .multilineTextAlignment(.center)
+                .font(SportiliTypography.title.monospacedDigit())
+                .frame(width: 72)
+                .accessibilityLabel(label)
+            Button(action: plus) {
+                Image(systemName: "plus").frame(width: 44, height: 44)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(SportiliPalette.brandAccent)
+            .accessibilityLabel("Aumenta \(label.lowercased())")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Text(context.name).font(SportiliTypography.headline)
-                    Text("Inserisci il peso usato in ogni serie. Correggi le ripetizioni se sono diverse da quelle previste.")
-                        .font(SportiliTypography.bodySmall)
                     if context.session == nil {
                         if let previous = lastCompatible {
-                            Button("Usa ultimi pesi") {
-                                for index in rows.indices { rows[index].weight = String(previous.sets[index].weight) }
+                            Button {
+                                for index in rows.indices { rows[index].weight = formatKg(previous.sets[index].weight) }
                                 error = nil
+                            } label: {
+                                Label("Usa gli ultimi pesi", systemImage: "arrow.uturn.backward")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
                             }
-                            Text("Ultimi pesi con queste ripetizioni: \(EsercizioView.summaryDateFormatter.string(from: previous.date))")
+                            .buttonStyle(.bordered)
+                            .tint(SportiliPalette.brandAccent)
+                            Text("Ultima volta con queste ripetizioni: \(EsercizioView.summaryDateFormatter.string(from: previous.date))")
                                 .font(SportiliTypography.bodySmall)
+                                .foregroundStyle(SportiliPalette.onSurfaceMuted)
                         } else {
-                            Text("Nessun peso da riutilizzare con queste ripetizioni. Inserisci i kg di ogni serie.")
+                            Text("Usa − e + per cambiare il peso di 2,5 kg, oppure scrivi il valore.")
                                 .font(SportiliTypography.bodySmall)
+                                .foregroundStyle(SportiliPalette.onSurfaceMuted)
                         }
                     }
                 }.disabled(isSaving)
 
                 ForEach($rows) { $row in
                     let index = rows.firstIndex { $0.id == row.id } ?? 0
-                    Section("Serie \(index + 1)") {
+                    let last = lastSet(at: index)
+                    Section {
+                        stepperRow(
+                            title: "Ripetizioni",
+                            text: $row.reps,
+                            keyboard: .numberPad,
+                            label: "Ripetizioni serie \(index + 1)",
+                            minus: { row.reps = steppedReps(row.reps, delta: -1) },
+                            plus: { row.reps = steppedReps(row.reps, delta: 1) }
+                        )
+                        stepperRow(
+                            title: "Peso (kg)",
+                            text: $row.weight,
+                            keyboard: .decimalPad,
+                            label: "Peso in kg serie \(index + 1)",
+                            minus: { row.weight = steppedWeight(row.weight, fallback: last?.weight, delta: -WeightStep.kg) },
+                            plus: { row.weight = steppedWeight(row.weight, fallback: last?.weight, delta: WeightStep.kg) }
+                        )
+                    } header: {
                         HStack {
-                            VStack(alignment: .leading) {
-                                Text("Ripetizioni").font(SportiliTypography.bodySmall)
-                                TextField("Ripetizioni", text: $row.reps).keyboardType(.numberPad)
-                                    .accessibilityLabel("Ripetizioni serie \(index + 1)")
+                            Text("Serie \(index + 1)")
+                            Spacer()
+                            if let last {
+                                Text("Ultima volta: \(last.reps) × \(formatKg(last.weight)) kg")
+                                    .textCase(nil)
                             }
-                            VStack(alignment: .leading) {
-                                Text("Peso (kg)").font(SportiliTypography.bodySmall)
-                                TextField("Peso (kg)", text: $row.weight).keyboardType(.decimalPad)
-                                    .accessibilityLabel("Peso in kg serie \(index + 1)")
+                            if rows.count > 1 {
+                                Button(role: .destructive) { rows.removeAll { $0.id == row.id } } label: {
+                                    Image(systemName: "minus.circle").frame(minWidth: 44, minHeight: 44)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Rimuovi serie \(index + 1)")
                             }
-                        if rows.count > 1 {
-                            Button(role: .destructive) { rows.removeAll { $0.id == row.id } } label: {
-                                Image(systemName: "minus.circle").frame(minWidth: 44, minHeight: 44)
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Rimuovi serie \(index + 1)")
-                        }
                         }
                     }.disabled(isSaving)
                 }
@@ -114,7 +178,7 @@ struct WeightSessionEditor: View {
                 if let error { Text(error).foregroundStyle(SportiliPalette.onCriticalContainer) }
                 if isSaving { ProgressView("Salvataggio pesi…") }
             }
-            .navigationTitle(context.session == nil ? "Registra pesi per serie" : "Modifica pesi")
+            .navigationTitle(context.session == nil ? "Registra pesi" : "Modifica pesi")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -136,6 +136,8 @@ extension View {
 
 enum SportiliPalette {
     static let brandAccent = Color(red: 1, green: 138 / 255, blue: 0)
+    /// Text and icons on brandAccent (#211A15, same as Android OnBrandAccent).
+    static let onBrandAccent = Color(red: 33 / 255, green: 26 / 255, blue: 21 / 255)
     static let primary = adaptive(light: 0x9B4A00, dark: 0xFFB870)
     static let onPrimary = adaptive(light: 0xFFFFFF, dark: 0x351F08)
     static let background = adaptive(light: 0xFFFBF7, dark: 0x18120D)
@@ -150,6 +152,10 @@ enum SportiliPalette {
     static let onWarningContainer = adaptive(light: 0x633B00, dark: 0xFFDEA5)
     static let criticalContainer = adaptive(light: 0xFFDAD6, dark: 0x6F2A27)
     static let onCriticalContainer = adaptive(light: 0x8C1D18, dark: 0xFFDAD6)
+    /// Dark "next workout" card on Home, same as Android (#211A15 in light theme).
+    static let heroSurface = adaptive(light: 0x211A15, dark: 0x2E241C)
+    static let onHeroSurface = adaptive(light: 0xFFF3E8, dark: 0xF1E8E0)
+    static let onHeroMuted = adaptive(light: 0xD8C3B3, dark: 0xD8C3B3)
     static let infoContainer = adaptive(light: 0xDCE7FF, dark: 0x173F70)
     static let onInfoContainer = adaptive(light: 0x174A84, dark: 0xD5E3FF)
 

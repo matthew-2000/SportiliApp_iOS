@@ -46,7 +46,7 @@ struct HomeView: View {
         }
         .background(SportiliPalette.background)
         .navigationTitle("Scheda")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -106,14 +106,17 @@ struct HomeView: View {
 
     private func homeList(for scheda: Scheda) -> some View {
         List {
-            if let nomeUtente {
-                Text("Ciao, \(nomeUtente)")
-                    .font(SportiliTypography.titleLarge)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "it_IT"))).capitalized)
+                    .font(SportiliTypography.label)
+                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                Text(nomeUtente.map { "Ciao, \($0)" } ?? "La tua scheda")
+                    .font(SportiliTypography.headline)
                     .foregroundStyle(.primary)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
                     .accessibilityAddTraits(.isHeader)
             }
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
 
             if schedaViewModel.isLoading {
                 ProgressView("Aggiornamento scheda…")
@@ -145,16 +148,6 @@ struct HomeView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
 
-            UserCodeCard(code: UserDefaults.standard.string(forKey: "code"))
-                .listRowInsets(EdgeInsets(
-                    top: SportiliSpacing.compact,
-                    leading: SportiliSpacing.standard,
-                    bottom: SportiliSpacing.compact,
-                    trailing: SportiliSpacing.standard
-                ))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-
             Section {
                 if scheda.giorni.isEmpty {
                     Label("Nessun allenamento inserito", systemImage: "figure.strengthtraining.traditional")
@@ -174,7 +167,7 @@ struct HomeView: View {
                 }
             } header: {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Allenamenti")
+                    Text("I tuoi giorni")
                         .font(SportiliTypography.title)
                         .foregroundStyle(.primary)
                     Spacer()
@@ -329,6 +322,7 @@ private struct SchedaProgressCard: View {
     private var isRunning: Bool { status == .active || status == .expiring }
 
     private var title: String {
+        if isRunning, let nextDay { return nextDay.name }
         if isRunning, let progress { return "Settimana \(progress.currentWeek) di \(progress.totalWeeks)" }
         switch status {
         case .expired: return "Scheda terminata"
@@ -369,33 +363,25 @@ private struct SchedaProgressCard: View {
             if status == .expired || status == .requested {
                 Text(status.message)
                     .font(SportiliTypography.bodySmall)
+                    .foregroundStyle(SportiliPalette.onHeroSurface)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if isRunning, let nextDay {
                 Button { onOpenDay(nextDay) } label: {
                     HStack(spacing: SportiliSpacing.small) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Prossimo allenamento")
-                                .font(SportiliTypography.metadata)
-                            Text(nextDay.name)
-                                .font(SportiliTypography.title)
-                                .multilineTextAlignment(.leading)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.body.weight(.semibold))
-                            .accessibilityHidden(true)
+                        Image(systemName: "play.fill").accessibilityHidden(true)
+                        Text("Inizia allenamento")
+                            .font(SportiliTypography.title)
                     }
-                    .foregroundStyle(SportiliPalette.onPrimary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, SportiliSpacing.small)
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    .background(SportiliPalette.primary, in: RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
+                    .foregroundStyle(SportiliPalette.onBrandAccent)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(SportiliPalette.brandAccent, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Prossimo allenamento: \(nextDay.name)")
+                .accessibilityHint("Inizia allenamento")
                 .accessibilityAddTraits(.isButton)
             }
 
@@ -423,20 +409,21 @@ private struct SchedaProgressCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SportiliPalette.surface)
+        .background(SportiliPalette.heroSurface)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+        .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+        .environment(\.colorScheme, .dark)
         .animation(.easeInOut(duration: 0.2), value: isRequesting)
     }
 
     private var heading: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("La tua scheda")
+            Text(isRunning && nextDay != nil ? "Prossimo allenamento" : "La tua scheda")
                 .font(SportiliTypography.labelSmall)
-                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                .foregroundStyle(SportiliPalette.onHeroMuted)
             Text(title)
                 .font(SportiliTypography.headline)
-                .foregroundStyle(.primary)
+                .foregroundStyle(SportiliPalette.onHeroSurface)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -444,7 +431,8 @@ private struct SchedaProgressCard: View {
     }
 
     private var pill: some View {
-        Label(status.pill, systemImage: status.icon)
+        Label(isRunning && progress != nil ? "Sett. \(progress!.currentWeek)/\(progress!.totalWeeks)" : status.pill,
+              systemImage: status.icon)
             .font(SportiliTypography.labelSmall)
             .foregroundStyle(status.foreground)
             .padding(.horizontal, 10)
@@ -455,7 +443,7 @@ private struct SchedaProgressCard: View {
     private func dateRange(_ progress: WorkoutProgress) -> some View {
         Text("\(progress.start.formatted(.dateTime.day().month(.abbreviated))) – \(progress.end.formatted(.dateTime.day().month(.abbreviated)))")
             .font(SportiliTypography.bodySmall)
-            .foregroundStyle(SportiliPalette.onSurfaceMuted)
+            .foregroundStyle(SportiliPalette.onHeroMuted)
     }
 
     @ViewBuilder
@@ -463,7 +451,7 @@ private struct SchedaProgressCard: View {
         if isRunning {
             Text(scheda.tempoRimanente())
                 .font(SportiliTypography.label)
-                .foregroundStyle(.primary)
+                .foregroundStyle(SportiliPalette.onHeroSurface)
         }
     }
 }
