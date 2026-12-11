@@ -99,59 +99,93 @@ struct ExerciseVariationPicker: View {
     }
 }
 
+/// Sets and rest as large tiles, then a filled button for the rest timer.
 struct PrescriptionCard: View {
     let serie: String
     let riposo: String?
     let onStartTimer: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var hasRest: Bool {
-        !(riposo?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    private var rest: String? {
+        guard let riposo, !riposo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return riposo
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SportiliSpacing.standard) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Serie e ripetizioni", systemImage: "figure.strengthtraining.functional")
-                    .font(SportiliTypography.label)
-                Text(serie)
-                    .font(SportiliTypography.title)
-                    .foregroundStyle(SportiliPalette.primary)
+        VStack(alignment: .leading, spacing: SportiliSpacing.small) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 10) { tiles }
+            } else {
+                HStack(alignment: .top, spacing: 10) { tiles }
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if hasRest, let riposo {
-                Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("Recupero", systemImage: "timer")
-                        .font(SportiliTypography.label)
-                    Text(riposo)
-                        .font(SportiliTypography.title)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Button(action: onStartTimer) {
-                    HStack(alignment: .top, spacing: SportiliSpacing.compact) {
-                        Image(systemName: "play.circle.fill")
-                            .accessibilityHidden(true)
-                        Text("Apri timer di recupero")
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(SportiliTypography.label)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .multilineTextAlignment(.leading)
-                }
-                .buttonStyle(.bordered)
-                .tint(SportiliPalette.primary)
-            } else {
-                Button(action: onStartTimer) {
+            Button(action: onStartTimer) {
+                HStack(spacing: SportiliSpacing.compact) {
+                    Image(systemName: "timer")
+                        .accessibilityHidden(true)
                     Text("Apri timer di recupero")
-                        .font(SportiliTypography.label)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .buttonStyle(.bordered)
             }
+            .buttonStyle(SportiliPrimaryButtonStyle())
         }
-        .padding(.vertical, SportiliSpacing.compact)
+        .padding(.vertical, SportiliSpacing.extraSmall)
+    }
+
+    @ViewBuilder
+    private var tiles: some View {
+        tile(label: "Serie e ripetizioni", value: serie,
+             background: SportiliPalette.warningContainer, foreground: SportiliPalette.onWarningContainer)
+        if let rest {
+            tile(label: "Recupero", value: rest,
+                 background: SportiliPalette.surfaceMuted, foreground: SportiliPalette.onSurface)
+        }
+    }
+
+    private func tile(label: String, value: String, background: Color, foreground: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(SportiliTypography.labelSmall)
+            Text(value)
+                .font(SportiliTypography.headline)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(foreground)
+        .padding(.horizontal, 14)
+        .padding(.vertical, SportiliSpacing.small)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(background, in: RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Latest weight in large type, with the change from the previous entry.
+struct LatestWeightSummary: View {
+    let label: String
+    let weight: String
+    let change: String?
+    let isIncrease: Bool
+    let date: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(SportiliTypography.labelSmall)
+                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+            Text("\(weight) kg")
+                .font(SportiliTypography.headline)
+            if let change {
+                Text(change)
+                    .font(SportiliTypography.labelSmall)
+                    .foregroundStyle(isIncrease ? SportiliPalette.onSuccessContainer : SportiliPalette.onSurfaceMuted)
+            }
+            Text(date)
+                .font(SportiliTypography.metadata)
+                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
