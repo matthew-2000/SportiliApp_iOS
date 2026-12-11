@@ -48,11 +48,41 @@ struct WorkoutIssueReportSender {
     }
 }
 
+enum ReportOutcome: Equatable {
+    case sent
+    /// No server confirmation in time (typically offline): Firebase keeps the write queued
+    /// and delivers it on reconnection, so it must not be submitted again.
+    case queued
+    case failed
+}
+
+extension WorkoutIssueReportSender {
+    /// Resolves exactly once: the first of the server confirmation and the timeout wins.
+    func submit(_ report: WorkoutIssueReport,
+                timeout: TimeInterval = 5,
+                schedule: (TimeInterval, @escaping () -> Void) -> Void = { delay, work in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+                },
+                completion: @escaping (ReportOutcome) -> Void) {
+        var finished = false
+        let finish: (ReportOutcome) -> Void = { outcome in
+            DispatchQueue.main.async {
+                guard !finished else { return }
+                finished = true
+                completion(outcome)
+            }
+        }
+        send(report) { ok in finish(ok ? .sent : .failed) }
+        schedule(timeout) { finish(.queued) }
+    }
+}
+
 struct ReportProblemSheet: View {
     let userCode: String?
     let userName: String?
     var sender: WorkoutIssueReportSender = .firebase
-    var onSent: () -> Void = {}
+    /// `true` when the report is queued and will be delivered once the device is online again.
+    var onSent: (_ queued: Bool) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
     @State private var message = ""
@@ -105,11 +135,12 @@ struct ReportProblemSheet: View {
         case .success(let report):
             isSending = true
             errorMessage = nil
-            sender.send(report) { ok in
-                DispatchQueue.main.async {
-                    isSending = false
-                    if ok { onSent(); dismiss() }
-                    else { errorMessage = "Invio non riuscito. Controlla la connessione e riprova." }
+            sender.submit(report) { outcome in
+                isSending = false
+                switch outcome {
+                case .sent: onSent(false); dismiss()
+                case .queued: onSent(true); dismiss()
+                case .failed: errorMessage = "Invio non riuscito. Controlla la connessione e riprova."
                 }
             }
         }
