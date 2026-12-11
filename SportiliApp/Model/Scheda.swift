@@ -6,7 +6,8 @@
 //
 
 import Foundation
-import Firebase
+import FirebaseAuth
+import FirebaseDatabase
 
 /// Informational only: requests keep using the existing Firebase flag.
 enum SchedaChangeRequestSchedule {
