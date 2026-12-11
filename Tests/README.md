@@ -1,5 +1,21 @@
 # Verifiche iOS
 
+## Test XCTest (target `SportiliAppTests`)
+
+Da Xcode: Product → Test (⌘U) sullo schema `SportiliApp`. Da terminale:
+
+```sh
+xcodebuild test -project SportiliApp.xcodeproj -scheme SportiliApp \
+  -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
+```
+
+I file sono in `SportiliAppTests/` (cartella sincronizzata: basta aggiungere un file
+`.swift`). Coprono scadenza e finestra di richiesta della scheda, chiavi di
+`exerciseData` uguali ad Android, input del peso, tempi di recupero, login con
+codice (con letture in memoria, senza Firebase), consiglio di aggiornamento e
+segnalazioni. I runner Python qui sotto restano per anteprime e prove con
+doppioni dell'SDK; i nuovi test vanno scritti in XCTest.
+
 Per il companion Apple Watch, architettura, test di sincronizzazione, emulatori e
 limiti della verifica su Simulator: [WatchCompanion.md](WatchCompanion.md).
 

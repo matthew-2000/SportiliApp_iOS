@@ -81,6 +81,13 @@
 			remoteGlobalIDString = E4878F064CB658D03CE1DC35;
 			remoteInfo = SportiliWatch;
 		};
+		5A1D0C3E7B2F4A9E8C6D100A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3B9337552C09CC8500057838 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3B93375C2C09CC8500057838;
+			remoteInfo = SportiliApp;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -165,6 +172,7 @@
 		3BAFD00D2EB8CE0700960E7F /* ExerciseDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseDetailViewModel.swift; sourceTree = "<group>"; };
 		635F1769E246AC3003ACC81D /* SportiliWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SportiliWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E20C96BD3D3716AB546CCCDB /* SportiliWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SportiliWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A1D0C3E7B2F4A9E8C6D1003 /* SportiliAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SportiliAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -222,6 +230,15 @@
 			path = PhoneFeatures;
 			sourceTree = "<group>";
 		};
+		5A1D0C3E7B2F4A9E8C6D1001 /* SportiliAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = SportiliAppTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -252,6 +269,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C0ACF3542748EE019F0C06BF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1D0C3E7B2F4A9E8C6D1005 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -333,6 +357,7 @@
 				0F81DDD637352CAA90851DB5 /* CompanionShared */,
 				4A4E65C714625A9BFE04CBAE /* PhoneCompanion */,
 				7C51E0A2B4D94F6E8A1C3D20 /* PhoneFeatures */,
+				5A1D0C3E7B2F4A9E8C6D1001 /* SportiliAppTests */,
 				0D77FD5F9FAA2FB4DC579ABC /* SportiliWatch */,
 				CDAD89111EF168F74F9001FB /* SurfaceShared */,
 				8D1CC2AEB074D007D62DBC35 /* SportiliWidgets */,
@@ -346,6 +371,7 @@
 				E20C96BD3D3716AB546CCCDB /* SportiliWatch.app */,
 				0F6CCE129DD15EE92C567A12 /* SportiliWidgets.appex */,
 				635F1769E246AC3003ACC81D /* SportiliWatchWidgets.appex */,
+				5A1D0C3E7B2F4A9E8C6D1003 /* SportiliAppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -485,6 +511,27 @@
 			productReference = E20C96BD3D3716AB546CCCDB /* SportiliWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
+		5A1D0C3E7B2F4A9E8C6D1002 /* SportiliAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A1D0C3E7B2F4A9E8C6D1007 /* Build configuration list for PBXNativeTarget "SportiliAppTests" */;
+			buildPhases = (
+				5A1D0C3E7B2F4A9E8C6D1004 /* Sources */,
+				5A1D0C3E7B2F4A9E8C6D1005 /* Frameworks */,
+				5A1D0C3E7B2F4A9E8C6D1006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5A1D0C3E7B2F4A9E8C6D100B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5A1D0C3E7B2F4A9E8C6D1001 /* SportiliAppTests */,
+			);
+			name = SportiliAppTests;
+			productName = SportiliAppTests;
+			productReference = 5A1D0C3E7B2F4A9E8C6D1003 /* SportiliAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -497,6 +544,9 @@
 				TargetAttributes = {
 					3B93375C2C09CC8500057838 = {
 						CreatedOnToolsVersion = 15.4;
+					};
+					5A1D0C3E7B2F4A9E8C6D1002 = {
+						TestTargetID = 3B93375C2C09CC8500057838;
 					};
 				};
 			};
@@ -522,6 +572,7 @@
 				E4878F064CB658D03CE1DC35 /* SportiliWatch */,
 				6976BA603C979985391656B0 /* SportiliWidgets */,
 				9AEA50FD5879C5F382BAE709 /* SportiliWatchWidgets */,
+				5A1D0C3E7B2F4A9E8C6D1002 /* SportiliAppTests */,
 			);
 		};
 /* End PBXProject section */
@@ -570,6 +621,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E5DF30F76BDA53030F769514 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1D0C3E7B2F4A9E8C6D1006 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -628,6 +686,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A1D0C3E7B2F4A9E8C6D1004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -648,6 +713,11 @@
 			name = SportiliWatchWidgets;
 			target = 9AEA50FD5879C5F382BAE709 /* SportiliWatchWidgets */;
 			targetProxy = A9FA459EFDE54E565A7A2B2C /* PBXContainerItemProxy */;
+		};
+		5A1D0C3E7B2F4A9E8C6D100B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3B93375C2C09CC8500057838 /* SportiliApp */;
+			targetProxy = 5A1D0C3E7B2F4A9E8C6D100A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1025,6 +1095,46 @@
 			};
 			name = Release;
 		};
+		5A1D0C3E7B2F4A9E8C6D1008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = W5F66P2G2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.matthew.SportiliAppTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SportiliApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SportiliApp";
+			};
+			name = Debug;
+		};
+		5A1D0C3E7B2F4A9E8C6D1009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = W5F66P2G2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.matthew.SportiliAppTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SportiliApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SportiliApp";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1071,6 +1181,14 @@
 				6133CF0B34A3C4C3E2A03AA6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A1D0C3E7B2F4A9E8C6D1007 /* Build configuration list for PBXNativeTarget "SportiliAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A1D0C3E7B2F4A9E8C6D1008 /* Debug */,
+				5A1D0C3E7B2F4A9E8C6D1009 /* Release */,
+			);
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
