@@ -67,7 +67,14 @@ private struct SurfacePalette {
     var secondary: Color { color(light: 0x51443A, dark: 0xD8C3B3) }
     var accent: Color { color(light: 0x9B4A00, dark: 0xFFB870) }
     var accentSurface: Color { color(light: 0xF2E5DA, dark: 0x3C3027) }
+    var pillBackground: Color { color(light: 0xFFE2B8, dark: 0x593A00) }
+    var pillForeground: Color { color(light: 0x633B00, dark: 0xFFDEA5) }
     static let islandAccent = Color(red: 1, green: 184 / 255, blue: 112 / 255)
+    static let brand = Color(red: 1, green: 138 / 255, blue: 0)
+    static let onBrand = Color(red: 33 / 255, green: 26 / 255, blue: 21 / 255)
+    /// Lock Screen Live Activity: the dark hero card of the app.
+    static let hero = Color(red: 33 / 255, green: 26 / 255, blue: 21 / 255)
+    static let heroMuted = Color(red: 216 / 255, green: 195 / 255, blue: 179 / 255)
 
     private func color(light: UInt32, dark: UInt32) -> Color {
         let hex = scheme == .dark ? dark : light
@@ -137,36 +144,59 @@ private struct PhoneWorkoutWidgetView: View {
     }
 
     private var homeContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("SportiliApp", systemImage: "figure.strengthtraining.traditional")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(palette.accent)
-
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(workout == nil ? "SportiliApp" : "Il tuo allenamento")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(palette.accent)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if let week = workout?.week, family != .systemSmall {
+                    Text(week)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.pillForeground)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(palette.pillBackground, in: Capsule())
+                }
+            }
 
             Text(workout?.name ?? "La tua scheda")
-                .font(.system(size: family == .systemSmall ? 24 : 28, weight: .semibold))
+                .font(.system(size: family == .systemSmall ? 20 : 24, weight: .bold))
                 .foregroundStyle(palette.foreground)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(alignment: .center, spacing: 8) {
-                Text(exerciseCount)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(palette.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(palette.accent)
-                    .frame(width: 28, height: 28)
-                    .background(palette.accentSurface, in: Circle())
+            Text(detail)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.secondary)
+                .lineLimit(2)
+
+            Spacer(minLength: 0)
+
+            if family == .systemSmall {
+                if let week = workout?.week {
+                    Text(week)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.pillForeground)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(palette.pillBackground, in: Capsule())
+                }
+            } else {
+                Label(workout == nil ? "Apri l’app" : "Inizia", systemImage: "play.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(SurfacePalette.onBrand)
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background(SurfacePalette.brand, in: Capsule())
                     .accessibilityHidden(true)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var detail: String {
+        guard let workout else { return "Scegli un giorno nell’app" }
+        return [workout.groups, exerciseCount].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
     }
 }
 
@@ -192,42 +222,37 @@ private struct RestCountdown: View {
 }
 
 private struct RestLockScreenView: View {
-    @Environment(\.colorScheme) private var scheme
     let deadline: Date
     let ended: Bool
     let exerciseName: String?
 
-    private var palette: SurfacePalette { SurfacePalette(scheme: scheme) }
-
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             Image(systemName: ended ? "checkmark" : "timer")
-                .font(.system(size: 21, weight: .semibold))
-                .foregroundStyle(palette.accent)
-                .frame(width: 44, height: 44)
-                .background(palette.accentSurface, in: Circle())
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(SurfacePalette.onBrand)
+                .frame(width: 46, height: 46)
+                .background(SurfacePalette.brand, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(ended ? "Recupero terminato" : "Recupero")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(palette.foreground)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(ended ? "Recupero terminato" : (exerciseName.map { "Recupero · \($0)" } ?? "Recupero"))
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
                     .lineLimit(2)
-                if !ended {
-                    Text(exerciseName ?? "Tempo rimanente")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(palette.secondary)
-                        .lineLimit(1)
-                }
+                Text(ended ? "Puoi iniziare la prossima serie" : "Tempo rimanente")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(SurfacePalette.heroMuted)
+                    .lineLimit(1)
             }
             Spacer(minLength: 8)
             RestCountdown(deadline: deadline, ended: ended, size: 34)
-                .foregroundStyle(palette.accent)
-                .frame(width: 108, alignment: .trailing)
+                .foregroundStyle(SurfacePalette.islandAccent)
+                .frame(width: 104, alignment: .trailing)
         }
         .padding(16)
-        .activityBackgroundTint(palette.background)
-        .activitySystemActionForegroundColor(palette.accent)
+        .activityBackgroundTint(SurfacePalette.hero.opacity(0.9))
+        .activitySystemActionForegroundColor(SurfacePalette.islandAccent)
         .widgetURL(URL(string: "sportiliapp://rest"))
     }
 }

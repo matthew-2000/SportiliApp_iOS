@@ -184,6 +184,14 @@ struct HomeView: View {
         .refreshable {
             schedaViewModel.fetchScheda()
         }
+        .onAppear { updateWidgetWeek(scheda) }
+        .onChange(of: scheda.dataInizio) { _ in updateWidgetWeek(scheda) }
+    }
+
+    private func updateWidgetWeek(_ scheda: Scheda) {
+        let week = WorkoutProgress(start: scheda.dataInizio, weeks: scheda.durata)
+            .map { "Sett. \($0.currentWeek) di \($0.totalWeeks)" }
+        WorkoutSurface.setWeek(scheda.isScaduta ? nil : week)
     }
 
     /// The day after the last one opened, in card order; the first day when nothing matches.

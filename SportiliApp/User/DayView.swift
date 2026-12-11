@@ -91,7 +91,8 @@ struct DayView: View {
         }
         .background(SportiliPalette.background)
         .onAppear {
-            WorkoutSurface.save(id: day.id, name: day.name, count: day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count })
+            WorkoutSurface.save(id: day.id, name: day.name, count: day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count },
+                               groups: day.gruppiMuscolari.map(\.nome).joined(separator: ", "))
         }
         .navigationTitle(Text("\(day.name)"))
         .navigationBarTitleDisplayMode(.large)

@@ -198,12 +198,31 @@ struct TimeProgressChart: View {
     let metric: ProgressMetric
     var compact = false
     @State private var selected: ProgressPoint?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Domain fitted to the data (not from zero), with some air above and below.
+    private var yDomain: ClosedRange<Double> {
+        let values = points.map(\.value)
+        guard let low = values.min(), let high = values.max() else { return 0...1 }
+        let pad = max((high - low) * 0.15, metric == .volume ? 20 : 2.5)
+        return max(0, low - pad)...(high + pad)
+    }
+
+    /// First and last date (plus the middle on wide charts): labels never collide or overflow.
+    private var xMarks: [Date] {
+        guard let first = points.first?.date, let last = points.last?.date else { return [] }
+        if first == last { return [first] }
+        if compact || dynamicTypeSize.isAccessibilitySize { return [first, last] }
+        return [first, Date(timeIntervalSince1970: (first.timeIntervalSince1970 + last.timeIntervalSince1970) / 2), last]
+    }
 
     var body: some View {
         let active = selected ?? (compact ? nil : points.last)
+        let domain = yDomain
+        let marks = xMarks
         Chart {
             ForEach(points) { point in
-                AreaMark(x: .value("Data", point.date), y: .value("Kg", point.value))
+                AreaMark(x: .value("Data", point.date), yStart: .value("Base", domain.lowerBound), yEnd: .value("Kg", point.value))
                     .foregroundStyle(SportiliPalette.brandAccent.opacity(0.14))
                     .interpolationMethod(.linear)
                 LineMark(x: .value("Data", point.date), y: .value("Kg", point.value))
@@ -226,12 +245,15 @@ struct TimeProgressChart: View {
                     }
             }
         }
-        .chartYScale(domain: .automatic(includesZero: false))
+        .chartYScale(domain: domain)
         .chartYAxis(compact ? .hidden : .automatic)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: compact ? 3 : 4)) { _ in
+            AxisMarks(values: marks) { value in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                AxisValueLabel(format: .dateTime.day().month(.abbreviated),
+                               anchor: marks.count == 1 ? .top
+                                   : value.index == 0 ? .topLeading
+                                   : value.index == value.count - 1 ? .topTrailing : .top)
             }
         }
         .chartOverlay { proxy in
@@ -294,6 +316,7 @@ struct ExerciseProgressScreen: View {
     @State private var pendingSession: WorkoutWeightSession?
     @State private var pendingSingle: WeightLog?
     @State private var errorMessage: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var sessions: [WorkoutWeightSession] { model.weightSessions[sessionKey] ?? [] }
     private var singles: [WeightLog] { model.data(for: exerciseKey)?.sortedWeightLogs ?? [] }
@@ -310,7 +333,10 @@ struct ExerciseProgressScreen: View {
         List {
             if let stats = progressStats(all) {
                 Section {
-                    HStack(spacing: 8) {
+                    // Side by side normally; one per line at accessibility sizes so labels stay whole.
+                    let tiles = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                    tiles {
                         statTile("Record", metricValue(current, stats.record),
                                  SportiliPalette.warningContainer, SportiliPalette.onWarningContainer)
                         statTile("Dall’inizio", stats.change.map { "\(signedKg($0).replacingOccurrences(of: "=", with: "±0")) kg" } ?? "—",
@@ -321,6 +347,7 @@ struct ExerciseProgressScreen: View {
                     .listRowBackground(Color.clear)
                 }
             }
+            if !metrics.isEmpty {
             Section {
                 if metrics.count > 1 {
                     Picker("Grafico", selection: $metric) {
@@ -338,6 +365,7 @@ struct ExerciseProgressScreen: View {
                     ForEach(ProgressRange.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+            }
             }
             Section(header: Text("Storico").font(SportiliTypography.label),
                     footer: Text("Scorri a sinistra per modificare o eliminare.").font(SportiliTypography.metadata)) {
@@ -391,7 +419,7 @@ struct ExerciseProgressScreen: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(SportiliTypography.labelSmall).foregroundStyle(foreground)
             Text(value).font(SportiliTypography.title).foregroundStyle(SportiliPalette.onSurface)
-                .minimumScaleFactor(0.7).lineLimit(1)
+                .minimumScaleFactor(0.8).lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)

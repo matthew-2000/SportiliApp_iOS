@@ -77,7 +77,8 @@ final class SchedaViewModel: ObservableObject {
                     self.scheda = scheda
                     if let selected = WorkoutSurface.current {
                         if let day = scheda?.giorni.first(where: { $0.id == selected.dayID }) {
-                            WorkoutSurface.save(id: day.id, name: day.name, count: day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count })
+                            WorkoutSurface.save(id: day.id, name: day.name, count: day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count },
+                                                groups: day.gruppiMuscolari.map(\.nome).joined(separator: ", "))
                         } else { WorkoutSurface.clear() }
                     }
                     self.errorMessage = nil
