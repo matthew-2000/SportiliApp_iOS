@@ -1,4 +1,4 @@
-"""Keep existing iPhone-only fixture runners independent of the embedded Watch target."""
+"""Keep existing iPhone-only fixture runners independent of the embedded Watch and Widget targets."""
 import shutil
 import subprocess
 

@@ -94,8 +94,11 @@ if CommandLine.arguments.contains("--refresh-settings") {
     exit(0)
 }
 if CommandLine.arguments.contains("--phone-only-test") {
-    phone.dependencies.removeAll { $0.target?.name == "SportiliWatch" }
-    phone.buildPhases.removeAll { ($0 as? PBXCopyFilesBuildPhase)?.name == "Embed Watch Content" }
+    // Local phone fixtures use a separate bundle and do not exercise embedded products.
+    let embeddedTargets: Set<String> = ["SportiliWatch", "SportiliWidgets"]
+    let embeddedPhases: Set<String> = ["Embed Watch Content", "Embed SportiliWidgets"]
+    phone.dependencies.removeAll { embeddedTargets.contains($0.target?.name ?? "") }
+    phone.buildPhases.removeAll { embeddedPhases.contains(($0 as? PBXCopyFilesBuildPhase)?.name ?? "") }
     try pbx.write(path: path + "project.pbxproj", override: true)
     exit(0)
 }

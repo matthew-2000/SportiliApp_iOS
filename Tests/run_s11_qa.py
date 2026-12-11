@@ -37,6 +37,9 @@ def main():
         shutil.copytree(root / "SportiliApp", work / "SportiliApp")
         shutil.copytree(root / "SportiliApp.xcodeproj", work / "SportiliApp.xcodeproj", ignore=shutil.ignore_patterns("xcuserdata"))
         prepare_phone_fixture_project(root, work)
+        # Fake the timer's Auth boundary too; the fixture deliberately never configures Firebase.
+        replace(work / "PhoneCompanion/NativeSurfaces.swift", "static let shared = PhoneRestTimer()",
+                "static let shared = PhoneRestTimer(canStart: { true })")
         entry = work / "SportiliApp/SportiliAppApp.swift"
         before, marker, remaining = entry.read_text().partition("@main\nstruct SportiliAppApp: App {")
         _, modifier, modifiers = remaining.partition("\nstruct MontserratFontModifier:")
@@ -103,13 +106,18 @@ p.save
             command += ["-collect-test-diagnostics", "never", "-parallel-testing-enabled", "NO", "-resultBundlePath", str(output / "S11.xcresult")]
             command += ["-only-testing:" + test for test in args.only_testing]
             command += ["test"]
-        with (output / "build-test.log").open("w") as log:
-            subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT)
-        if args.build_only:
-            app = args.derived_data.resolve() / "Build/Products/Debug-iphonesimulator/SportiliApp.app"
-            subprocess.run(["xcrun", "simctl", "install", args.simulator, str(app)], check=True)
-        if not args.keep_installed:
-            subprocess.run(["xcrun", "simctl", "uninstall", args.simulator, bundle], check=True)
+        try:
+            with (output / "build-test.log").open("w") as log:
+                subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT)
+            if args.build_only:
+                app = args.derived_data.resolve() / "Build/Products/Debug-iphonesimulator/SportiliApp.app"
+                subprocess.run(["xcrun", "simctl", "install", args.simulator, str(app)], check=True)
+        finally:
+            if not args.keep_installed:
+                for installed_bundle in (bundle, "com.sportili.local-s11-uitests.xctrunner"):
+                    subprocess.run(["xcrun", "simctl", "uninstall", args.simulator, installed_bundle],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 
 
 if __name__ == "__main__": main()

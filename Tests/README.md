@@ -230,7 +230,7 @@ errore/retry e dati immagine invalidi, compilando ImageLoader reale con doubles.
 
 `python3 Tests/run_s05_previews.py --simulator <UDID già booted> --output <directory> --packages <SourcePackages> [--derived-data <directory isolata>] [--keep-installed]` costruisce un host separato senza Firebase configurato: grafico 0/1/10/12, editor/sheet reali, tastiera, errore/pending, note vuote/lunghe, timer/fallback, chiaro/scuro/accessibility3. Le environment Dynamic Type sono applicate esplicitamente anche al contenuto delle sheet. La copia temporanea del model riceve solo una funzione locale di aggiornamento fixture; la sorgente produzione e il progetto restano invariati. `ExerciseDetailActions` delega al model in produzione; soltanto la fixture fornisce callback locali.
 
-Gli screenshot sono prove visive, non UI assertions. Verificare manualmente selezione parti, peso vicino allo storico, espansione, bozza/Scarta/Continua, salvataggio riuscito senza badge dirty, valori/date e timer Inizia/Pausa/Azzera. Nessuna prova Firebase/Storage o notifiche/background aggiunta. Disinstallare `com.sportili.local-s05-preview` dopo la verifica.
+Gli screenshot sono prove visive, non UI assertions. Verificare manualmente selezione parti, peso vicino allo storico, espansione, bozza/Scarta/Continua, salvataggio riuscito senza badge dirty, valori/date e timer Avvia/Pausa/Reimposta. Nessuna prova Firebase/Storage o notifiche/background aggiunta. Disinstallare `com.sportili.local-s05-preview` dopo la verifica.
 
 ## S06 — avvisi e impostazioni
 
@@ -252,9 +252,14 @@ al termine se si è usato `--keep-installed`.
 `run_s11_qa.py` genera una copia temporanea del progetto, sostituisce soltanto le
 dipendenze con `S11Fixture` e aggiunge un target XCTest alla copia tramite la gem
 Ruby `xcodeproj` già installata. Il progetto di produzione non viene modificato;
-Firebase non viene configurato. LoginSession, ContentView/TabView, HomeView,
+Firebase non viene configurato. La copia dei runner per iPhone esclude i prodotti
+Watch e Widget incorporati: questi richiedono le verifiche dedicate, mentre le
+fixture possono usare un bundle separato senza conflitti con le estensioni.
+LoginSession, ContentView/TabView, HomeView,
 DayView, EsercizioView e SettingsView mantengono il loro controllo di flusso reale.
-Le scritture di peso/nota aggiornano soltanto il model fixture in memoria. I link
+Le scritture di peso/nota aggiornano soltanto il model fixture in memoria.
+Il controllo Auth per avviare il timer è iniettato come consentito nella sola copia temporanea;
+countdown, pausa e reset restano quelli reali, senza chiamare Firebase Auth. I link
 sono gestiti localmente; logout e retry sono fake. Non premere Richiedi nuova
 scheda: quell'operazione non è simulata dal runner.
 

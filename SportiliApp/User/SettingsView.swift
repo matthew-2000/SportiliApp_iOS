@@ -97,6 +97,7 @@ struct SettingsView: View {
                         .contentShape(Rectangle())
                         .foregroundStyle(SportiliPalette.onCriticalContainer)
                 }
+                .accessibilityIdentifier("settings-logout")
                 .accessibilityHint("Richiede conferma prima di terminare la sessione")
             } header: {
                 sectionHeader("App")
@@ -121,6 +122,7 @@ struct SettingsView: View {
             titleVisibility: .visible
         ) {
             Button("Esci", role: .destructive, action: performLogout)
+                .accessibilityIdentifier("confirm-logout")
             Button("Annulla", role: .cancel) {}
         } message: {
             Text("Per accedere di nuovo dovrai inserire il tuo codice.")

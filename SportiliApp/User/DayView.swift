@@ -78,6 +78,7 @@ struct DayView: View {
                                         }
                                     }
                             }
+                            .accessibilityIdentifier("exercise-\(day.id)-\(gruppo.id)-\(esercizio.id)")
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))

@@ -18,13 +18,19 @@ final class S11UITests: XCTestCase {
             if element.exists && element.isHittable { return }
             // A screen-wide swipe starts inside the keyboard at maximum Dynamic Type.
             // Drive the visible scroll viewport instead, as a finger would.
-            let containers = app.collectionViews.allElementsBoundByIndex + app.tables.allElementsBoundByIndex + app.scrollViews.allElementsBoundByIndex
-            let container = containers.last { $0.isHittable && $0.frame.height > 80 }
+            // Resolve the current viewport afresh: indices captured during a transition can go stale.
+            let containers = [app.collectionViews.firstMatch, app.tables.firstMatch, app.scrollViews.firstMatch]
+            let container = containers.first { $0.exists && $0.isHittable && $0.frame.height > 80 }
             let frame = container?.frame ?? app.frame
             let keyboardTop = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : frame.maxY
-            let bottom = min(frame.maxY, keyboardTop) - 12
-            let navigationBottom = app.navigationBars.allElementsBoundByIndex
-                .filter { $0.isHittable }.map { $0.frame.maxY }.max() ?? app.frame.minY
+            var bottom = min(frame.maxY, keyboardTop) - 12
+            let tabBar = app.tabBars.firstMatch
+            if tabBar.exists && tabBar.isHittable { bottom = min(bottom, tabBar.frame.minY - 12) }
+            // SwiftUI reports a full-screen List frame even under the fixed exercise action bar.
+            let timerAction = app.buttons["Avvia timer di recupero"].firstMatch
+            if timerAction.exists && timerAction.isHittable { bottom = min(bottom, timerAction.frame.minY - 12) }
+            let navigation = app.navigationBars.firstMatch
+            let navigationBottom = navigation.exists && navigation.isHittable ? navigation.frame.maxY : app.frame.minY
             let top = max(frame.minY, navigationBottom) + 24
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let lower = bottom - (bottom - top) * 0.15
@@ -37,7 +43,8 @@ final class S11UITests: XCTestCase {
         XCTFail("Element unreachable: \(element)")
     }
     private func tap(_ title: String) {
-        let element = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, title)).firstMatch
+        let identified = app.buttons[title].firstMatch
+        let element = identified.exists ? identified : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         reveal(element); element.tap()
     }
     private func login() {
@@ -47,13 +54,17 @@ final class S11UITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Scheda"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.tabBars.buttons["Scheda"].isSelected)
     }
+    private func openSingleExercise() {
+        let exercise = app.buttons["exercise-day-z-group-a-single"]
+        reveal(exercise); exercise.tap()
+    }
     private func openDetail() {
-        tap("Giorno A · Spinta"); tap("Plank")
+        tap("Giorno A · Spinta"); openSingleExercise()
         XCTAssertTrue(app.buttons["Avvia timer di recupero"].waitForExistence(timeout: 5))
     }
     func testCompleteNavigationAndLogout() {
         launch(); capture("login"); login(); capture("home")
-        tap("Giorno A · Spinta"); capture("day"); tap("Plank"); capture("detail")
+        tap("Giorno A · Spinta"); capture("day"); openSingleExercise(); capture("detail")
         XCTAssertTrue(app.tabBars.buttons["Scheda"].isSelected)
         app.tabBars.buttons["Avvisi"].tap(); capture("alerts")
         XCTAssertTrue(app.tabBars.buttons["Avvisi"].isSelected)
@@ -64,19 +75,19 @@ final class S11UITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.tabBars.buttons["Impostazioni"].tap(); capture("settings")
         tap("Instagram"); XCTAssertTrue(app.staticTexts["Palestra Sportilia"].exists)
-        tap("Esci dall’account"); capture("logout-confirmation")
+        tap("settings-logout"); capture("logout-confirmation")
         if app.buttons["Annulla"].exists { app.buttons["Annulla"].tap() }
         else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95)).tap() }
         XCTAssertTrue(app.tabBars.buttons["Impostazioni"].isSelected)
-        tap("Esci dall’account")
-        let confirmLogout = app.buttons["Esci"]
+        tap("settings-logout")
+        let confirmLogout = app.buttons["confirm-logout"].firstMatch
         reveal(confirmLogout); confirmLogout.tap()
         XCTAssertTrue(app.textFields["Codice di accesso"].waitForExistence(timeout: 5)); capture("logout-login")
     }
     func testLocalWeightNoteAndTimer() {
         launch(); login(); openDetail()
         tap("Avvia timer di recupero"); capture("timer")
-        tap("Inizia"); tap("Pausa"); tap("Azzera"); tap("Chiudi")
+        tap("Avvia"); tap("Pausa"); tap("Reimposta"); tap("Chiudi")
         tap("Registra peso")
         let weight = app.textFields["Peso (kg)"]
         XCTAssertTrue(weight.waitForExistence(timeout: 4)); weight.tap(); weight.typeText("47,5")
@@ -107,7 +118,7 @@ final class S11UITests: XCTestCase {
         capture("login-network")
         tap("Non hai il codice?"); XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 4)); capture("login-help"); app.alerts.buttons["OK"].tap()
         app.terminate(); launch("expired"); capture("expired")
-        tap("Giorno A · Spinta"); tap("Plank")
+        tap("Giorno A · Spinta"); openSingleExercise()
         XCTAssertTrue(app.buttons["Avvia timer di recupero"].exists)
     }
     func testHomeStatesAndRetryKeepTabsReachable() {
