@@ -299,6 +299,7 @@ private struct ProfileCard: View {
     }
 
     private var hasCode: Bool { !(code ?? "").isEmpty }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: SportiliSpacing.standard) {
@@ -318,29 +319,34 @@ private struct ProfileCard: View {
                         .foregroundStyle(SportiliPalette.onHeroMuted)
                 }
             }
-            HStack(spacing: SportiliSpacing.small) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Il tuo codice")
-                        .font(SportiliTypography.labelSmall)
-                        .foregroundStyle(SportiliPalette.onHeroMuted)
-                    Text(UserCodeCard.displayed(code: code, visible: isCodeVisible))
-                        .font(.custom("Montserrat-Bold", size: 20, relativeTo: .title3))
-                        .tracking(2)
-                        .foregroundStyle(SportiliPalette.onHeroSurface)
-                        .accessibilityLabel(isCodeVisible || !hasCode ? UserCodeCard.displayed(code: code, visible: true) : "Codice nascosto")
-                }
-                Spacer(minLength: 0)
-                Button(isCodeVisible ? "Nascondi" : "Mostra") { isCodeVisible.toggle() }
-                    .buttonStyle(.bordered)
-                    .tint(SportiliPalette.onHeroSurface)
-                    .disabled(!hasCode)
-                Button { onCopy() } label: { Label("Copia", systemImage: "doc.on.doc") }
-                    .buttonStyle(.borderedProminent)
-                    .tint(SportiliPalette.brandAccent)
-                    .foregroundStyle(SportiliPalette.onBrandAccent)
-                    .disabled(!hasCode)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Il tuo codice")
+                    .font(SportiliTypography.labelSmall)
+                    .foregroundStyle(SportiliPalette.onHeroMuted)
+                Text(UserCodeCard.displayed(code: code, visible: isCodeVisible))
+                    .font(.custom("Montserrat-Bold", size: 20, relativeTo: .title3))
+                    .tracking(hasCode ? 2 : 0)
+                    .foregroundStyle(SportiliPalette.onHeroSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(isCodeVisible || !hasCode ? UserCodeCard.displayed(code: code, visible: true) : "Codice nascosto")
             }
-            .font(SportiliTypography.label)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if hasCode {
+                // Buttons on their own line: next to the code they squeezed it letter by letter.
+                let buttons = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: SportiliSpacing.small))
+                    : AnyLayout(HStackLayout(spacing: SportiliSpacing.small))
+                buttons {
+                    Button { isCodeVisible.toggle() } label: { Text(isCodeVisible ? "Nascondi" : "Mostra").fixedSize() }
+                        .buttonStyle(.bordered)
+                        .tint(SportiliPalette.onHeroSurface)
+                    Button { onCopy() } label: { Label("Copia", systemImage: "doc.on.doc").fixedSize() }
+                        .buttonStyle(.borderedProminent)
+                        .tint(SportiliPalette.brandAccent)
+                        .foregroundStyle(SportiliPalette.onBrandAccent)
+                }
+                .font(SportiliTypography.label)
+            }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
