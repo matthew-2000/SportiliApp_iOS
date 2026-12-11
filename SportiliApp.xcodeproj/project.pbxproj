@@ -1199,7 +1199,7 @@
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 10.27.0;
+				minimumVersion = 13.0.0;
 			};
 		};
 		3BE03C672D8C1C860090918F /* XCRemoteSwiftPackageReference "SwiftToast" */ = {
