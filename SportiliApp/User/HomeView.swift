@@ -19,6 +19,7 @@ struct HomeView: View {
     @State private var showOutsideWindowConfirmation = false
     @State private var showReportProblem = false
     @State private var reportWasSent = false
+    @State private var reportIsQueued = false
     @State private var lastOpenedDayID: String?
 
     private let previewUserName: String?
@@ -62,13 +63,15 @@ struct HomeView: View {
             ReportProblemSheet(
                 userCode: UserDefaults.standard.string(forKey: "code"),
                 userName: nomeUtente,
-                onSent: { reportWasSent = true }
+                onSent: { queued in reportIsQueued = queued; reportWasSent = true }
             )
         }
-        .alert("Segnalazione inviata", isPresented: $reportWasSent) {
+        .alert(reportIsQueued ? "Segnalazione in attesa" : "Segnalazione inviata", isPresented: $reportWasSent) {
             Button("OK", role: .cancel) { }
         } message: {
-            Text("Il trainer riceverà la tua segnalazione.")
+            Text(reportIsQueued
+                 ? "Sei offline: la segnalazione verrà inviata appena torni online."
+                 : "Il trainer riceverà la tua segnalazione.")
         }
         .onAppear {
             updateUserName()

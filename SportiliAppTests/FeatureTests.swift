@@ -50,6 +50,31 @@ final class WorkoutIssueReportTests: XCTestCase {
     }
 }
 
+final class ReportSubmissionTests: XCTestCase {
+    private let report = try! WorkoutIssueReport.make(message: "x", userCode: "abc", userName: nil).get()
+
+    private func run(serverAnswers answer: Bool?, timeoutFiresFirst: Bool) -> [ReportOutcome] {
+        var pendingSend: ((Bool) -> Void)?
+        var pendingTimeout: (() -> Void)?
+        var outcomes: [ReportOutcome] = []
+        let done = expectation(description: "resolved")
+        done.assertForOverFulfill = false
+        WorkoutIssueReportSender { _, completion in pendingSend = completion }
+            .submit(report, schedule: { _, work in pendingTimeout = work }) { outcomes.append($0); done.fulfill() }
+        if timeoutFiresFirst { pendingTimeout?() }
+        if let answer { pendingSend?(answer) }
+        if !timeoutFiresFirst { pendingTimeout?() }
+        wait(for: [done], timeout: 1)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        return outcomes
+    }
+
+    func testServerConfirmationWins() { XCTAssertEqual(run(serverAnswers: true, timeoutFiresFirst: false), [.sent]) }
+    func testServerErrorIsReported() { XCTAssertEqual(run(serverAnswers: false, timeoutFiresFirst: false), [.failed]) }
+    func testOfflineWriteIsQueuedOnce() { XCTAssertEqual(run(serverAnswers: nil, timeoutFiresFirst: true), [.queued]) }
+    func testLateConfirmationIsIgnored() { XCTAssertEqual(run(serverAnswers: true, timeoutFiresFirst: true), [.queued]) }
+}
+
 private extension Result {
     var failure: Failure? { if case .failure(let error) = self { return error } else { return nil } }
 }
