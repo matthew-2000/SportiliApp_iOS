@@ -213,6 +213,15 @@
 			path = SurfaceShared;
 			sourceTree = "<group>";
 		};
+		7C51E0A2B4D94F6E8A1C3D20 /* PhoneFeatures */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = PhoneFeatures;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -323,6 +332,7 @@
 				3B93375E2C09CC8500057838 /* Products */,
 				0F81DDD637352CAA90851DB5 /* CompanionShared */,
 				4A4E65C714625A9BFE04CBAE /* PhoneCompanion */,
+				7C51E0A2B4D94F6E8A1C3D20 /* PhoneFeatures */,
 				0D77FD5F9FAA2FB4DC579ABC /* SportiliWatch */,
 				CDAD89111EF168F74F9001FB /* SurfaceShared */,
 				8D1CC2AEB074D007D62DBC35 /* SportiliWidgets */,
@@ -388,6 +398,7 @@
 			fileSystemSynchronizedGroups = (
 				0F81DDD637352CAA90851DB5 /* CompanionShared */,
 				4A4E65C714625A9BFE04CBAE /* PhoneCompanion */,
+				7C51E0A2B4D94F6E8A1C3D20 /* PhoneFeatures */,
 				CDAD89111EF168F74F9001FB /* SurfaceShared */,
 			);
 			name = SportiliApp;
