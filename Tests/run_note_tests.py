@@ -4,6 +4,8 @@ import subprocess
 root = Path(__file__).resolve().parents[1]
 app = root / 'SportiliApp'
 view = (app/'User/EsercizioView.swift').read_text()
+# The exercise screen is split across files; markers below span all of them.
+view = view + ''.join((root / 'PhoneFeatures/Exercise' / name).read_text() for name in ('ExerciseDetailComponents.swift', 'TimerSheet.swift', 'WeightSessionEditor.swift'))
 actions = view.split('    private func saveNote(', 1)[1].split('    // MARK: - Exercise name parts', 1)[0]
 actions = ('    func saveNote(' + actions).replace('private func ', 'func ')
 # The harness is a reference type; make the value-type View's implicit capture explicit.

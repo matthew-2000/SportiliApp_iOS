@@ -17,6 +17,9 @@ struct HomeView: View {
     @State private var requestWasSent = false
     @State private var requestErrorMessage: String?
     @State private var showOutsideWindowConfirmation = false
+    @State private var showReportProblem = false
+    @State private var reportWasSent = false
+    @State private var reportIsQueued = false
 
     private let previewUserName: String?
 
@@ -43,6 +46,32 @@ struct HomeView: View {
         .background(SportiliPalette.background)
         .navigationTitle("Scheda")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { showReportProblem = true } label: {
+                        Label("Segnala un problema", systemImage: "exclamationmark.bubble")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .accessibilityLabel("Altre azioni")
+                }
+            }
+        }
+        .sheet(isPresented: $showReportProblem) {
+            ReportProblemSheet(
+                userCode: UserDefaults.standard.string(forKey: "code"),
+                userName: nomeUtente,
+                onSent: { queued in reportIsQueued = queued; reportWasSent = true }
+            )
+        }
+        .alert(reportIsQueued ? "Segnalazione in attesa" : "Segnalazione inviata", isPresented: $reportWasSent) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(reportIsQueued
+                 ? "Sei offline: la segnalazione verrà inviata appena torni online."
+                 : "Il trainer riceverà la tua segnalazione.")
+        }
         .onAppear(perform: updateUserName)
         .onReceive(SurfaceRoute.shared.$url) { url in openSurfaceURL(url) }
         .onChange(of: schedaViewModel.isLoading) { _ in openSurfaceURL(SurfaceRoute.shared.url) }
@@ -118,6 +147,16 @@ struct HomeView: View {
             ))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+
+            UserCodeCard(code: UserDefaults.standard.string(forKey: "code"))
+                .listRowInsets(EdgeInsets(
+                    top: SportiliSpacing.compact,
+                    leading: SportiliSpacing.standard,
+                    bottom: SportiliSpacing.compact,
+                    trailing: SportiliSpacing.standard
+                ))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
 
             Section {
                 if scheda.giorni.isEmpty {

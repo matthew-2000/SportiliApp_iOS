@@ -57,6 +57,7 @@ struct ContentView: View {
                 }
         }
         .sheet(isPresented: $showRest) { TimerSheet(riposo: "") }
+        .modifier(OptionalUpdateNotice(enabled: previewWorkout == nil))
         .onReceive(SurfaceRoute.shared.$url) { url in
             guard let url, url.scheme == "sportiliapp" else { return }
             if url.host == "rest" {
@@ -73,6 +74,14 @@ struct ContentView: View {
 
     private var recoveryBar: some View {
         RestTimerBar { if !rest.isTimerPresented { showRest = true } }
+    }
+}
+
+/// Previews and QA hosts pass a workout and never touch Firebase.
+private struct OptionalUpdateNotice: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled { content.updateNotice() } else { content }
     }
 }
 
