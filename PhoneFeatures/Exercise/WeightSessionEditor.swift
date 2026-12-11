@@ -113,7 +113,7 @@ struct WeightSessionEditor: View {
                     if context.session == nil {
                         if let previous = lastCompatible {
                             Button {
-                                for index in rows.indices { rows[index].weight = formatKg(previous.sets[index].weight) }
+                                for index in rows.indices { rows[index].weight = editableKg(previous.sets[index].weight) }
                                 error = nil
                             } label: {
                                 Label("Usa gli ultimi pesi", systemImage: "arrow.uturn.backward")

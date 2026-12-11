@@ -100,6 +100,16 @@ func formatKg(_ value: Double) -> String {
     return formatter.string(from: NSNumber(value: value)) ?? String(value)
 }
 
+/// Editable value: keeps up to two decimals (21,25) so saving unchanged never rounds the stored weight.
+func editableKg(_ value: Double) -> String {
+    let formatter = NumberFormatter()
+    formatter.locale = Locale(identifier: "it_IT")
+    formatter.usesGroupingSeparator = false
+    formatter.maximumFractionDigits = 2
+    formatter.minimumFractionDigits = 0
+    return formatter.string(from: NSNumber(value: value)) ?? String(value)
+}
+
 func signedKg(_ delta: Double) -> String {
     if abs(delta) < 0.05 { return "=" }
     return (delta > 0 ? "+" : "−") + formatKg(abs(delta))
@@ -113,7 +123,7 @@ func metricValue(_ metric: ProgressMetric, _ value: Double) -> String {
 func steppedWeight(_ current: String, fallback: Double?, delta: Double) -> String {
     let base = parsedWeightInput(current) ?? fallback ?? 0
     let next = max(0, base + delta)
-    return next <= 0 ? "" : formatKg(next)
+    return next <= 0 ? "" : editableKg(next)
 }
 
 func steppedReps(_ current: String, delta: Int) -> String {
@@ -350,7 +360,7 @@ struct ExerciseProgressScreen: View {
                                 case .session(let s):
                                     sessionEditor = WeightSessionEditorContext(key: sessionKey, name: exerciseName, reps: [], session: s)
                                 case .single(let l):
-                                    editInput = formatKg(l.weight); editError = nil; editingSingle = l
+                                    editInput = editableKg(l.weight); editError = nil; editingSingle = l
                                 }
                             } label: { Label("Modifica", systemImage: "pencil") }
                             .tint(SportiliPalette.primary)
