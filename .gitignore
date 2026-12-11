@@ -1,0 +1,10 @@
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcscmblueprint
+.DS_Store
+
+# Python helpers in Tests/
+__pycache__/
+*.pyc

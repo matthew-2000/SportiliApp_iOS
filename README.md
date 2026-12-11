@@ -20,7 +20,7 @@ SportiliApp iOS is my passion project, designed to help you manage your gym work
 
 ## Prerequisites: What You Need
 
-- An iOS device (version 12.0 or higher)
+- An iPhone with iOS 16.0 or later (optional: Apple Watch for the companion app)
 - Internet connection to keep you connected to your fitness journey
 
 ## Getting Started: Join the Fun!
@@ -37,7 +37,7 @@ Want to help make SportiliApp even better? Fantastic! Feel free to open an issue
 
 ## License
 
-This project is licensed under the MIT License. See the LICENSE file for more details.
+This project is licensed under the MIT License.
 
 ## Contact
 

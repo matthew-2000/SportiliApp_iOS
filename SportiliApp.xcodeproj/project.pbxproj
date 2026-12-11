@@ -43,7 +43,6 @@
 		3B2DC15D2F252D2E000C89FB /* PreviewData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2DC15B2F252D2E000C89FB /* PreviewData.swift */; };
 		3B2DC15E2F252D2E000C89FB /* PreviewContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2DC15A2F252D2E000C89FB /* PreviewContext.swift */; };
 		3B2DC1602F252D5D000C89FB /* DayRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2DC15F2F252D5D000C89FB /* DayRow.swift */; };
-		3B5CF6AB2C0F59EE0068F17E /* Utente.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B5CF6AA2C0F59EE0068F17E /* Utente.swift */; };
 		3B5E2BC42EA127F100617085 /* Alert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B5E2BC22EA127F100617085 /* Alert.swift */; };
 		3B5E2BC52EA127F100617085 /* AlertsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B5E2BC32EA127F100617085 /* AlertsViewModel.swift */; };
 		3B5E2BC92EA1284400617085 /* AlertsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B5E2BC82EA1284400617085 /* AlertsView.swift */; };
@@ -55,7 +54,6 @@
 		3B9337682C09CC8600057838 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3B9337672C09CC8600057838 /* Preview Assets.xcassets */; };
 		3BAFD00E2EB8CE0700960E7F /* ExerciseDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BAFD00D2EB8CE0700960E7F /* ExerciseDetailViewModel.swift */; };
 		3BE03C692D8C1C860090918F /* SwiftToast in Frameworks */ = {isa = PBXBuildFile; productRef = 3BE03C682D8C1C860090918F /* SwiftToast */; };
-		3BF2C8EF2C20451000179D37 /* GymViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF2C8EE2C20451000179D37 /* GymViewModel.swift */; };
 		55741886B97F82EFD4BB426C /* SportiliWidgets.appex in Embed SportiliWidgets */ = {isa = PBXBuildFile; fileRef = 0F6CCE129DD15EE92C567A12 /* SportiliWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		84629935D66B4BB991225B32 /* SportiliWatchWidgets.appex in Embed SportiliWatchWidgets */ = {isa = PBXBuildFile; fileRef = 635F1769E246AC3003ACC81D /* SportiliWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9D9DB4AD2D7BF64C047255C3 /* SportiliWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = E20C96BD3D3716AB546CCCDB /* SportiliWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -154,7 +152,6 @@
 		3B2DC15A2F252D2E000C89FB /* PreviewContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewContext.swift; sourceTree = "<group>"; };
 		3B2DC15B2F252D2E000C89FB /* PreviewData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewData.swift; sourceTree = "<group>"; };
 		3B2DC15F2F252D5D000C89FB /* DayRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayRow.swift; sourceTree = "<group>"; };
-		3B5CF6AA2C0F59EE0068F17E /* Utente.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Utente.swift; sourceTree = "<group>"; };
 		3B5E2BC22EA127F100617085 /* Alert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alert.swift; sourceTree = "<group>"; };
 		3B5E2BC32EA127F100617085 /* AlertsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertsViewModel.swift; sourceTree = "<group>"; };
 		3B5E2BC82EA1284400617085 /* AlertsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertsView.swift; sourceTree = "<group>"; };
@@ -166,7 +163,6 @@
 		3B9337642C09CC8600057838 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3B9337672C09CC8600057838 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		3BAFD00D2EB8CE0700960E7F /* ExerciseDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseDetailViewModel.swift; sourceTree = "<group>"; };
-		3BF2C8EE2C20451000179D37 /* GymViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymViewModel.swift; sourceTree = "<group>"; };
 		635F1769E246AC3003ACC81D /* SportiliWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SportiliWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E20C96BD3D3716AB546CCCDB /* SportiliWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SportiliWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -262,13 +258,11 @@
 				3BAFD00D2EB8CE0700960E7F /* ExerciseDetailViewModel.swift */,
 				3B5E2BC22EA127F100617085 /* Alert.swift */,
 				3B5E2BC32EA127F100617085 /* AlertsViewModel.swift */,
-				3B5CF6AA2C0F59EE0068F17E /* Utente.swift */,
 				3B08CDD32C0DAF89001980B2 /* Esercizio.swift */,
 				3B08CDD52C0DAFEE001980B2 /* GruppoMuscolare.swift */,
 				3B08CDD72C0DB03C001980B2 /* Giorno.swift */,
 				3B08CDD92C0DB087001980B2 /* Scheda.swift */,
 				3B08CDDD2C0E040C001980B2 /* SchedaViewModel.swift */,
-				3BF2C8EE2C20451000179D37 /* GymViewModel.swift */,
 				3B78AE912C2B0D71006E1173 /* EserciziPredefinitiManager.swift */,
 			);
 			path = Model;
@@ -583,10 +577,8 @@
 				3B5E2BC52EA127F100617085 /* AlertsViewModel.swift in Sources */,
 				3B08CDDA2C0DB087001980B2 /* Scheda.swift in Sources */,
 				3BAFD00E2EB8CE0700960E7F /* ExerciseDetailViewModel.swift in Sources */,
-				3B5CF6AB2C0F59EE0068F17E /* Utente.swift in Sources */,
 				3B1BD3642C0CE60700BA9A3D /* DayView.swift in Sources */,
 				3B23C2BD2C0A05830043D41E /* SettingsView.swift in Sources */,
-				3BF2C8EF2C20451000179D37 /* GymViewModel.swift in Sources */,
 				3B2DC1602F252D5D000C89FB /* DayRow.swift in Sources */,
 				3B9337632C09CC8500057838 /* ContentView.swift in Sources */,
 				3B08CDDC2C0DF338001980B2 /* LoginView.swift in Sources */,

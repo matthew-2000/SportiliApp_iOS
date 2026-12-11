@@ -195,6 +195,9 @@ final class LoginSession: ObservableObject {
         self.save = save
     }
 
+    /// The trainer panel only exists in the Android app; on iOS the admin code has no user profile to show.
+    static let adminOnAndroidMessage = "Questo è il codice del trainer: il pannello di gestione è disponibile solo nell'app Android."
+
     static func validUserCode(_ code: String) -> Bool {
         !code.isEmpty && code.utf8.count <= 768 && !code.unicodeScalars.contains {
             CharacterSet(charactersIn: ".#$[]/").contains($0) || $0.value < 32 || $0.value == 127
@@ -232,7 +235,7 @@ final class LoginSession: ObservableObject {
             case .failure: self.fail("Errore durante l'accesso. Riprova.")
             case .success(let value):
                 if let adminCode = value as? String, adminCode == code {
-                    self.authenticate(code: code, admin: true, name: nil, token: token)
+                    self.fail(Self.adminOnAndroidMessage)
                 } else if !Self.validUserCode(code) {
                     self.fail("Codice non valido.")
                 } else {

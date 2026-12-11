@@ -58,7 +58,8 @@ do {
     let login = LoginSession.firebase()
     login.start(code: "admin/#")
     db.emit("fausto", "admin/#")
-    check(login.isLoggedIn && defaults.bool(forKey: "isAdmin"), "legacy admin code accepted")
+    check(!login.isLoggedIn && !login.isLoading && db.listeners.isEmpty, "admin code does not open the user area")
+    check(login.errorMessage == LoginSession.adminOnAndroidMessage, "admin code explains the Android panel")
 }
 do {
     var login: LoginSession? = .firebase()
