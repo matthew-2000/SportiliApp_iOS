@@ -208,24 +208,21 @@ struct EsercizioView: View {
                         .font(SportiliTypography.bodySmall)
                         .foregroundStyle(SportiliPalette.onSurfaceMuted)
                     ExerciseVariationPicker(parts: parts, selectedIndex: $selectedPartIndex)
+                    // The picture follows the selected part.
+                    ExerciseHeroHeader(state: heroState, exerciseName: currentPartName,
+                        onTap: { showFullScreenImage = true })
                 } else {
+                    ExerciseHeroHeader(state: heroState, exerciseName: currentPartName,
+                        onTap: { showFullScreenImage = true })
                     Text(currentPartName)
                         .font(SportiliTypography.headline)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-
-            Section(header: Text("Programma").font(SportiliTypography.label)) {
                 PrescriptionCard(
                     serie: esercizio.serie,
                     riposo: esercizio.riposo,
                     onStartTimer: { showTimerSheet = true }
                 )
-            }
-
-            Section {
-                ExerciseHeroHeader(state: heroState, exerciseName: currentPartName,
-                    onTap: { showFullScreenImage = true })
             }
 
             if let notePT = esercizio.notePT,
@@ -250,8 +247,14 @@ struct EsercizioView: View {
 
             Section(header: Text("Pesi registrati").font(SportiliTypography.label)) {
                 if let latest = sortedLogs.last {
-                    WeightLogRow(date: Self.summaryDateFormatter.string(from: latest.date),
-                                 weight: "\(sessions.isEmpty ? "Ultimo peso" : "Ultimo peso singolo"): \(formattedWeight(latest.weight)) kg")
+                    let previous = sortedLogs.dropLast().last
+                    LatestWeightSummary(
+                        label: sessions.isEmpty ? "Ultimo peso" : "Ultimo peso singolo",
+                        weight: formattedWeight(latest.weight),
+                        change: previous.map { weightChangeLabel(latest: latest.weight, previous: $0.weight) },
+                        isIncrease: latest.weight > (previous?.weight ?? latest.weight),
+                        date: Self.summaryDateFormatter.string(from: latest.date)
+                    )
                 }
                 Button {
                     if !prescribedReps.isEmpty {
@@ -499,6 +502,13 @@ struct EsercizioView: View {
 
     private func formattedWeight(_ value: Double) -> String {
         Self.weightFormatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
+    }
+
+    /// "+2,5 kg dalla volta prima", compared with the previous single weight.
+    private func weightChangeLabel(latest: Double, previous: Double) -> String {
+        let change = latest - previous
+        if abs(change) < 0.05 { return "Come la volta prima" }
+        return "\(change > 0 ? "+" : "−")\(formattedWeight(abs(change))) kg dalla volta prima"
     }
 
     private func editingString(for weight: Double) -> String {

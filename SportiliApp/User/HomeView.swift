@@ -19,6 +19,7 @@ struct HomeView: View {
     @State private var showOutsideWindowConfirmation = false
     @State private var showReportProblem = false
     @State private var reportWasSent = false
+    @State private var lastOpenedDayID: String?
 
     private let previewUserName: String?
 
@@ -69,7 +70,11 @@ struct HomeView: View {
         } message: {
             Text("Il trainer riceverà la tua segnalazione.")
         }
-        .onAppear(perform: updateUserName)
+        .onAppear {
+            updateUserName()
+            // Coming back from a day re-runs this, so the "next" day follows the one just opened.
+            lastOpenedDayID = WorkoutSurface.current?.dayID
+        }
         .onReceive(SurfaceRoute.shared.$url) { url in openSurfaceURL(url) }
         .onChange(of: schedaViewModel.isLoading) { _ in openSurfaceURL(SurfaceRoute.shared.url) }
         .navigationDestination(isPresented: Binding(get: { linkedDay != nil }, set: { if !$0 { linkedDay = nil } })) {
@@ -100,8 +105,8 @@ struct HomeView: View {
         List {
             if let nomeUtente {
                 Text("Ciao, \(nomeUtente)")
-                    .font(SportiliTypography.body)
-                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                    .font(SportiliTypography.titleLarge)
+                    .foregroundStyle(.primary)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                     .accessibilityAddTraits(.isHeader)
@@ -119,22 +124,14 @@ struct HomeView: View {
                     .listRowBackground(Color.clear)
             }
 
-            SchedaSummary(scheda: scheda)
-                .listRowInsets(EdgeInsets(
-                    top: SportiliSpacing.compact,
-                    leading: SportiliSpacing.standard,
-                    bottom: SportiliSpacing.compact,
-                    trailing: SportiliSpacing.standard
-                ))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-
-            SchedaStatusCard(
+            SchedaProgressCard(
                 status: status(for: scheda),
                 scheda: scheda,
+                nextDay: nextDay(in: scheda),
                 isRequesting: isRequesting,
                 requestErrorMessage: requestErrorMessage,
-                onRequest: requestSchedaUpdate
+                onRequest: requestSchedaUpdate,
+                onOpenDay: { linkedDay = $0 }
             )
             .listRowInsets(EdgeInsets(
                 top: SportiliSpacing.compact,
@@ -162,9 +159,9 @@ struct HomeView: View {
                         .foregroundStyle(SportiliPalette.onSurfaceMuted)
                         .padding(.vertical, SportiliSpacing.standard)
                 } else {
-                    ForEach(scheda.giorni, id: \.id) { giorno in
+                    ForEach(Array(scheda.giorni.enumerated()), id: \.element.id) { index, giorno in
                         NavigationLink(destination: DayView(day: giorno)) {
-                            DayRow(day: giorno)
+                            DayRow(day: giorno, position: index + 1, isLastOpened: giorno.id == lastOpenedDayID)
                         }
                         .accessibilityHint("Apre l'allenamento \(giorno.name)")
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -173,10 +170,16 @@ struct HomeView: View {
                     }
                 }
             } header: {
-                Text("Allenamenti")
-                    .font(SportiliTypography.label)
-                    .foregroundStyle(.primary)
-                    .textCase(nil)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Allenamenti")
+                        .font(SportiliTypography.title)
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Text(scheda.giorni.count == 1 ? "1 giorno" : "\(scheda.giorni.count) giorni")
+                        .font(SportiliTypography.metadata)
+                        .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                }
+                .textCase(nil)
             }
         }
         .listStyle(.plain)
@@ -185,6 +188,12 @@ struct HomeView: View {
         .refreshable {
             schedaViewModel.fetchScheda()
         }
+    }
+
+    /// The day after the last one opened, in card order; the first day when nothing matches.
+    private func nextDay(in scheda: Scheda) -> Giorno? {
+        guard let id = nextDayID(scheda.giorni.map(\.id), lastOpened: lastOpenedDayID) else { return nil }
+        return scheda.giorni.first { $0.id == id }
     }
 
     private func status(for scheda: Scheda) -> SchedaDisplayStatus {
@@ -266,6 +275,15 @@ private enum SchedaDisplayStatus: Equatable {
         }
     }
 
+    var pill: String {
+        switch self {
+        case .active: "Attiva"
+        case .expiring: "In scadenza"
+        case .expired: "Terminata"
+        case .requested: "Richiesta inviata"
+        }
+    }
+
     var icon: String {
         switch self {
         case .active: "checkmark.circle.fill"
@@ -294,77 +312,88 @@ private enum SchedaDisplayStatus: Equatable {
     }
 }
 
-private struct SchedaSummary: View {
-    let scheda: Scheda
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SportiliSpacing.compact) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: SportiliSpacing.section) {
-                    summaryItems
-                }
-                VStack(alignment: .leading, spacing: SportiliSpacing.standard) {
-                    summaryItems
-                }
-            }
-        }
-        .padding(SportiliSpacing.standard)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SportiliPalette.surfaceMuted)
-        .clipShape(RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
-    }
-
-    @ViewBuilder
-    private var summaryItems: some View {
-        SummaryItem(label: "Inizio", value: scheda.dataInizio.formatted(date: .abbreviated, time: .omitted))
-            .frame(maxWidth: .infinity, alignment: .leading)
-        SummaryItem(label: "Durata", value: "\(scheda.durata) \(scheda.durata == 1 ? "settimana" : "settimane")")
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct SummaryItem: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(SportiliTypography.bodySmall)
-                .foregroundStyle(SportiliPalette.onSurfaceMuted)
-            Text(value)
-                .font(SportiliTypography.label)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-private struct SchedaStatusCard: View {
+/// Progress, state and the main action of the card in one place.
+private struct SchedaProgressCard: View {
     let status: SchedaDisplayStatus
     let scheda: Scheda
+    let nextDay: Giorno?
     let isRequesting: Bool
     let requestErrorMessage: String?
     let onRequest: () -> Void
+    let onOpenDay: (Giorno) -> Void
+
+    private var progress: WorkoutProgress? { WorkoutProgress(start: scheda.dataInizio, weeks: scheda.durata) }
+    private var isRunning: Bool { status == .active || status == .expiring }
+
+    private var title: String {
+        if isRunning, let progress { return "Settimana \(progress.currentWeek) di \(progress.totalWeeks)" }
+        switch status {
+        case .expired: return "Scheda terminata"
+        case .requested: return "Nuova scheda richiesta"
+        default: return "Scheda attiva"
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SportiliSpacing.small) {
-            Label(status.title, systemImage: status.icon)
-                .font(SportiliTypography.label)
-                .foregroundStyle(status.foreground)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 14) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: SportiliSpacing.compact) {
+                    heading
+                    Spacer(minLength: SportiliSpacing.compact)
+                    pill
+                }
+                VStack(alignment: .leading, spacing: SportiliSpacing.compact) {
+                    heading
+                    pill
+                }
+            }
+
+            if let progress {
+                WeekSegments(progress: progress, finished: !isRunning)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        dateRange(progress)
+                        Spacer()
+                        remaining
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        dateRange(progress)
+                        remaining
+                    }
+                }
+            }
 
             if status == .expired || status == .requested {
                 Text(status.message)
                     .font(SportiliTypography.bodySmall)
-                    .foregroundStyle(status.foreground)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if status == .active || status == .expiring {
-                Text(scheda.tempoRimanente())
-                    .font(SportiliTypography.bodySmall)
-                    .foregroundStyle(status.foreground)
+            if isRunning, let nextDay {
+                Button { onOpenDay(nextDay) } label: {
+                    HStack(spacing: SportiliSpacing.small) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Prossimo allenamento")
+                                .font(SportiliTypography.metadata)
+                            Text(nextDay.name)
+                                .font(SportiliTypography.title)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.body.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(SportiliPalette.onPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, SportiliSpacing.small)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    .background(SportiliPalette.primary, in: RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Prossimo allenamento: \(nextDay.name)")
+                .accessibilityAddTraits(.isButton)
             }
 
             if status == .expired {
@@ -379,22 +408,91 @@ private struct SchedaStatusCard: View {
                 }
                 .buttonStyle(SportiliPrimaryButtonStyle())
                 .disabled(isRequesting)
-                .padding(.top, 4)
             }
 
             if let requestErrorMessage {
                 Label(requestErrorMessage, systemImage: "exclamationmark.circle.fill")
                     .font(SportiliTypography.bodySmall)
-                    .foregroundStyle(status.foreground)
+                    .foregroundStyle(SportiliPalette.onCriticalContainer)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Errore. \(requestErrorMessage)")
             }
         }
-        .padding(SportiliSpacing.standard)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(status.container)
-        .clipShape(RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
+        .background(SportiliPalette.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
         .animation(.easeInOut(duration: 0.2), value: isRequesting)
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("La tua scheda")
+                .font(SportiliTypography.labelSmall)
+                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+            Text(title)
+                .font(SportiliTypography.headline)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var pill: some View {
+        Label(status.pill, systemImage: status.icon)
+            .font(SportiliTypography.labelSmall)
+            .foregroundStyle(status.foreground)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(status.container, in: Capsule())
+    }
+
+    private func dateRange(_ progress: WorkoutProgress) -> some View {
+        Text("\(progress.start.formatted(.dateTime.day().month(.abbreviated))) – \(progress.end.formatted(.dateTime.day().month(.abbreviated)))")
+            .font(SportiliTypography.bodySmall)
+            .foregroundStyle(SportiliPalette.onSurfaceMuted)
+    }
+
+    @ViewBuilder
+    private var remaining: some View {
+        if isRunning {
+            Text(scheda.tempoRimanente())
+                .font(SportiliTypography.label)
+                .foregroundStyle(.primary)
+        }
+    }
+}
+
+private struct WeekSegments: View {
+    let progress: WorkoutProgress
+    let finished: Bool
+
+    var body: some View {
+        let filled = finished ? Double(progress.totalWeeks) : progress.fraction * Double(progress.totalWeeks)
+        Group {
+            if progress.totalWeeks > 12 {
+                ProgressView(value: finished ? 1 : progress.fraction)
+                    .tint(SportiliPalette.brandAccent)
+            } else {
+                HStack(spacing: 4) {
+                    ForEach(0..<progress.totalWeeks, id: \.self) { index in
+                        let amount = min(max(filled - Double(index), 0), 1)
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(SportiliPalette.surfaceMuted)
+                                Capsule().fill(SportiliPalette.brandAccent)
+                                    .frame(width: proxy.size.width * amount)
+                            }
+                        }
+                        .frame(height: 8)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Settimana \(progress.currentWeek) di \(progress.totalWeeks)")
     }
 }
 
@@ -448,13 +546,14 @@ private struct HomeRefreshErrorBanner: View {
 private struct HomeLoadingState: View {
     var body: some View {
         List {
-            SchedaSummary(scheda: PreviewData.scheda)
-            SchedaStatusCard(
+            SchedaProgressCard(
                 status: .active,
                 scheda: PreviewData.scheda,
+                nextDay: nil,
                 isRequesting: false,
                 requestErrorMessage: nil,
-                onRequest: {}
+                onRequest: {},
+                onOpenDay: { _ in }
             )
             ForEach(0..<3, id: \.self) { _ in
                 DayRow(day: PreviewData.giorno)

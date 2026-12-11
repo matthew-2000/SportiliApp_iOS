@@ -17,6 +17,12 @@ struct DayView: View {
         VStack(spacing: 0) {
             
             List {
+                Text(daySummary)
+                    .font(SportiliTypography.bodySmall)
+                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
                 ForEach(day.gruppiMuscolari, id: \.id) { gruppo in
                     Section(header: GruppoRow(gruppo: gruppo)) {
                         ForEach(gruppo.esercizi, id: \.id) { esercizio in
@@ -32,19 +38,37 @@ struct DayView: View {
                                 )
                             ) {
                                 EsercizioRow(esercizio: esercizio, imageLoaderFactory: imageLoaderFactory, autoLoadImages: autoLoadImages)
+                                    .padding(10)
+                                    .background(SportiliPalette.surface)
+                                    .clipShape(RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous)
+                                            .stroke(SportiliPalette.surfaceMuted, lineWidth: 1)
+                                    )
                             }
                             .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                         }
                     }
                 }
             }
-            .listStyle(.automatic)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(SportiliPalette.background)
         }
+        .background(SportiliPalette.background)
         .onAppear {
             WorkoutSurface.save(id: day.id, name: day.name, count: day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count })
         }
         .navigationTitle(Text("\(day.name)"))
         .navigationBarTitleDisplayMode(.large)
+    }
+
+    private var daySummary: String {
+        let groups = day.gruppiMuscolari.count
+        let exercises = day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count }
+        return "\(groups == 1 ? "1 gruppo" : "\(groups) gruppi") · \(exercises == 1 ? "1 esercizio" : "\(exercises) esercizi")"
     }
 }
 
@@ -52,11 +76,19 @@ struct GruppoRow: View {
     var gruppo: GruppoMuscolare
     
     var body: some View {
-        Text(gruppo.nome)
-            .font(SportiliTypography.title)
-            .foregroundStyle(SportiliPalette.onSurfaceMuted)
-            .textCase(nil)
-            .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: SportiliSpacing.compact) {
+            Text(gruppo.nome)
+                .font(SportiliTypography.title)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Text(gruppo.esercizi.count == 1 ? "1 esercizio" : "\(gruppo.esercizi.count) esercizi")
+                .font(SportiliTypography.metadata)
+                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -95,21 +127,20 @@ struct EsercizioRow: View {
                         thumbnail
                     }
                 } else {
-                    HStack(alignment: .top, spacing: SportiliSpacing.small) {
-                        singleTitle
+                    HStack(alignment: .center, spacing: SportiliSpacing.small) {
                         thumbnail
+                        singleTitle
                     }
                 }
             }
         }
-        .padding(.vertical, SportiliSpacing.compact)
         .fullScreenCover(item: $selectedImage) { selected in
             FullScreenImageView(image: selected.image)
         }
     }
 
     private var singleTitle: some View {
-        VStack(alignment: .leading, spacing: SportiliSpacing.small) {
+        VStack(alignment: .leading, spacing: SportiliSpacing.compact) {
             Text(esercizio.name)
                 .font(SportiliTypography.title)
                 .fixedSize(horizontal: false, vertical: true)
@@ -119,7 +150,7 @@ struct EsercizioRow: View {
     }
 
     private var thumbnail: some View {
-        ExerciseThumbnailView(name: exerciseParts.first ?? "", size: 88,
+        ExerciseThumbnailView(name: exerciseParts.first ?? "", size: dynamicTypeSize.isAccessibilitySize ? 72 : 56,
             imageLoader: imageLoaderFactory(), autoLoadImage: autoLoadImages) { image in
             selectedImage = IdentifiableImage(image: image)
         }
@@ -137,9 +168,9 @@ private struct SupersetLinkedRows: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(Color.accentColor)
-                .frame(width: 4)
+            RoundedRectangle(cornerRadius: 2)
+                .fill(SportiliPalette.brandAccent)
+                .frame(width: 3)
                 .padding(.vertical, 12)
                 .frame(maxHeight: .infinity)
 
@@ -152,12 +183,8 @@ private struct SupersetLinkedRows: View {
                     }
                 }
             }
-            .background(Color.cardGray.opacity(0.12))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.accentColor.opacity(0.25), lineWidth: 1)
-            )
+            .background(SportiliPalette.background)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,14 +232,14 @@ private struct SupersetItemRow: View {
                 .font(SportiliTypography.labelSmall)
                 .foregroundStyle(SportiliPalette.onSurfaceMuted)
             Text(displayName)
-                .font(SportiliTypography.title)
+                .font(SportiliTypography.label)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var partThumbnail: some View {
-        ExerciseThumbnailView(name: trimmedName, size: 64, imageLoader: imageLoaderFactory(),
+        ExerciseThumbnailView(name: trimmedName, size: 44, imageLoader: imageLoaderFactory(),
             autoLoadImage: autoLoadImages, onImageTap: onImageTap)
     }
 
@@ -222,13 +249,13 @@ private struct SupersetConnector: View {
     var body: some View {
         ZStack {
             Rectangle()
-                .fill(Color.accentColor.opacity(0.18))
+                .fill(SportiliPalette.surfaceMuted)
                 .frame(height: 1)
                 .frame(maxWidth: .infinity)
 
             Image(systemName: "plus")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundColor(.accentColor)
+                .foregroundStyle(SportiliPalette.primary)
                 .padding(.vertical, 4)
         }
         .padding(.horizontal, 12)
@@ -236,27 +263,37 @@ private struct SupersetConnector: View {
     }
 }
 
+/// Sets and rest as chips, as on the home and exercise screens.
 private struct InfoSection: View {
     let esercizio: Esercizio
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SportiliSpacing.compact) {
-            Label {
-                Text("\(esercizio.serie)")
-                    .font(SportiliTypography.title)
-            } icon: {
-                Image(systemName: "figure.strengthtraining.functional")
-            }
-            .foregroundStyle(SportiliPalette.primary)
-
-            if let riposo = esercizio.riposo, !riposo.isEmpty {
-                Label("Recupero \(riposo)", systemImage: "timer")
-                    .font(SportiliTypography.bodySmall)
-                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { chips }
+            VStack(alignment: .leading, spacing: 6) { chips }
         }
-        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var chips: some View {
+        if !esercizio.serie.isEmpty {
+            Text(esercizio.serie)
+                .font(SportiliTypography.labelSmall)
+                .foregroundStyle(SportiliPalette.onWarningContainer)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(SportiliPalette.warningContainer, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let riposo = esercizio.riposo, !riposo.isEmpty {
+            Text("Recupero \(riposo)")
+                .font(SportiliTypography.labelSmall)
+                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(SportiliPalette.surfaceMuted, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
     }
 }
 
@@ -285,8 +322,7 @@ private struct ExerciseThumbnailView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: size, height: size)
-                    .clipped()
-                    .cornerRadius(5)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .onTapGesture {
                         onImageTap(image)
                     }
@@ -297,10 +333,10 @@ private struct ExerciseThumbnailView: View {
                     .frame(width: size, height: size)
             } else {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(Color.cardGray.opacity(0.3))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(SportiliPalette.surfaceMuted)
                     ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle(tint: .accentColor))
+                        .tint(SportiliPalette.primary)
                 }
                 .frame(width: size, height: size)
             }
@@ -328,7 +364,7 @@ private struct ExerciseThumbnailView: View {
 
 private struct PlaceholderThumbnail: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: 5)
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(SportiliPalette.surfaceMuted)
             .overlay(
                 Image(systemName: "photo")
