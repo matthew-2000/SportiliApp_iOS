@@ -100,6 +100,7 @@ struct EsercizioView: View {
     @StateObject private var viewModel: ExerciseDetailViewModel
     private let autoLoadImage: Bool
     private let actions: ExerciseDetailActions
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
         giornoId: String,
@@ -284,7 +285,10 @@ struct EsercizioView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 10) {
+            // Side by side normally; stacked at accessibility sizes so labels don't break mid-word.
+            let actionLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            actionLayout {
                 Button { showTimerSheet = true } label: {
                     Label(esercizio.riposo?.trimmingCharacters(in: .whitespaces).isEmpty == false ? esercizio.riposo! : "Recupero",
                           systemImage: "timer")

@@ -6,6 +6,7 @@
 //
 
 import FirebaseAuth
+import FirebaseCore
 import SwiftUI
 import UIKit
 
@@ -166,6 +167,8 @@ struct SettingsView: View {
 
     private func userName() -> String? {
         if let previewUserName { return previewUserName }
+        // Preview and QA hosts run without Firebase: Auth.auth() would trap there.
+        guard FirebaseApp.app() != nil else { return nil }
         return Auth.auth().currentUser?.displayName
     }
 

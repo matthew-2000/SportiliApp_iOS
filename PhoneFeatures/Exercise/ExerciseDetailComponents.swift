@@ -113,12 +113,17 @@ struct PrescriptionCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SportiliSpacing.small) {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: 10) { tiles }
-            } else {
-                HStack(alignment: .top, spacing: 10) { tiles }
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 10) {
+            // Prescription on its own line: values like "3 × 40 secondi" need the full width.
+            tile(label: "Serie e ripetizioni", value: serie,
+                 background: SportiliPalette.warningContainer, foreground: SportiliPalette.onWarningContainer)
+            if rest != nil || best != nil {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(spacing: 10) { secondaryTiles }
+                } else {
+                    HStack(alignment: .top, spacing: 10) { secondaryTiles }
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             if let onStartTimer {
@@ -137,9 +142,7 @@ struct PrescriptionCard: View {
     }
 
     @ViewBuilder
-    private var tiles: some View {
-        tile(label: "Serie e ripetizioni", value: serie,
-             background: SportiliPalette.warningContainer, foreground: SportiliPalette.onWarningContainer)
+    private var secondaryTiles: some View {
         if let rest {
             tile(label: "Recupero", value: rest,
                  background: SportiliPalette.surfaceMuted, foreground: SportiliPalette.onSurface)
@@ -155,7 +158,7 @@ struct PrescriptionCard: View {
             Text(label)
                 .font(SportiliTypography.labelSmall)
             Text(value)
-                .font(SportiliTypography.headline)
+                .font(SportiliTypography.titleLarge)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(foreground)
