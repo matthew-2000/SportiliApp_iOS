@@ -3,6 +3,8 @@ from pathlib import Path
 import subprocess
 root=Path(__file__).resolve().parents[1]
 view=(root/'SportiliApp/User/EsercizioView.swift').read_text()
+# The exercise screen is split across files; markers below span all of them.
+view= view + ''.join((root / 'PhoneFeatures/Exercise' / name).read_text() for name in ('ExerciseDetailComponents.swift', 'TimerSheet.swift', 'WeightSessionEditor.swift'))
 helpers=view.split('// Feature-local callbacks; production delegates to the existing model.\n',1)[1].split('// MARK: - Main View',1)[0]
 handlers=view.split('    private func handleWeightConfirm()',1)[1].split('    private func handleDeletion',1)[0]
 handlers=('    func handleWeightConfirm()'+handlers).replace('{ result in','{ [self] result in')
