@@ -45,7 +45,7 @@ def main():
         # Substitute dependencies in the temporary copy. Production control flow/layout stay real.
         content = work / "SportiliApp/User/ContentView.swift"
         replace(content, "HomeView()", 'HomeView(schedaViewModel: S11Fixture.model, previewUserName: "Matteo")')
-        replace(content, "AlertsView()", "AlertsView(viewModel: S11Fixture.alerts)")
+        replace(content, "@StateObject private var alerts = AlertsViewModel()", "@StateObject private var alerts = S11Fixture.alerts")
         replace(content, "SettingsView()", "SettingsView(signOut: {}, clearSessionDefaults: {})")
         home = work / "SportiliApp/User/HomeView.swift"
         replace(home, "DayView(day: giorno)", "DayView(day: giorno, detailViewModel: S11Fixture.details, imageLoaderFactory: S11Fixture.image, autoLoadImages: false)")
