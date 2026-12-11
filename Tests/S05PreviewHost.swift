@@ -50,12 +50,13 @@ private struct S05Root: View {
     var body: some View {
         if scenario.hasPrefix("history") {
             let count = scenario.split(separator: "-").dropFirst().first.flatMap { Int($0) } ?? 12
+            // The app's progress screen ("Tutti i pesi e lo storico"), with the fixture's single weights.
+            let logs = Dictionary(uniqueKeysWithValues: s05Logs(count).map { ($0.id, $0) })
+            let progressModel = ExerciseDetailViewModel(userCode: "local-fixture", autoObserve: false,
+                initialData: ["plank": UserExerciseData(noteUtente: nil, weightLogs: logs)])
             NavigationStack {
-                List {
-                    Button("Registra peso") {}
-                    if count == 0 { EmptyStateRow(title: "Nessun peso registrato", message: "Registra il primo peso per iniziare a seguire i progressi.", systemImage: "scalemass") }
-                    else { WeightProgressCard(data: s05Logs(count).enumerated().map { UniformLog(id: $0.offset, index: $0.offset + 1, date: $0.element.date, weight: $0.element.weight) }, dateFormatter: EsercizioView.summaryDateFormatter) }
-                }.navigationTitle("Pesi e progressi")
+                ExerciseProgressScreen(exerciseName: "Plank", sessionKey: "plank", exerciseKey: "plank",
+                                       model: progressModel, actions: ExerciseDetailActions(model: progressModel))
             }
         } else if scenario.hasPrefix("weight") {
             Color.clear.sheet(isPresented: $presented) {
