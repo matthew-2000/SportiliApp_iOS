@@ -6,6 +6,11 @@ struct AlertsSettingsPreviewHost: App {
     private let scenario = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--scenario=") }
         .map { String($0.dropFirst("--scenario=".count)) } ?? "alerts-loaded"
 
+    init() {
+        // This bundle is a local preview: use a fake code so profile actions are visible.
+        UserDefaults.standard.set("AB12CD", forKey: "code")
+    }
+
     var body: some Scene {
         WindowGroup {
             NavigationStack {
@@ -20,7 +25,8 @@ struct AlertsSettingsPreviewHost: App {
                                 throw NSError(domain: "local-fixture", code: 1)
                             }
                         },
-                        clearSessionDefaults: {}
+                        clearSessionDefaults: {},
+                        previewUserName: "Profilo demo"
                     )
                     .environment(\.openURL, OpenURLAction { url in
                         print("S06 local link: \(url.absoluteString)")

@@ -339,13 +339,29 @@ private struct ProfileCard: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: SportiliSpacing.small))
                     : AnyLayout(HStackLayout(spacing: SportiliSpacing.small))
                 buttons {
-                    Button { isCodeVisible.toggle() } label: { Text(isCodeVisible ? "Nascondi" : "Mostra").fixedSize() }
-                        .buttonStyle(.bordered)
-                        .tint(SportiliPalette.onHeroSurface)
-                    Button { onCopy() } label: { Label("Copia", systemImage: "doc.on.doc").fixedSize() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(SportiliPalette.brandAccent)
+                    Button { isCodeVisible.toggle() } label: {
+                        Text(isCodeVisible ? "Nascondi" : "Mostra")
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .frame(minHeight: 44)
+                            .foregroundStyle(SportiliPalette.onHeroSurface)
+                            .background(SportiliPalette.onHeroSurface.opacity(0.22), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    Button(action: onCopy) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "doc.on.doc").accessibilityHidden(true)
+                            Text("Copia")
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: 44)
                         .foregroundStyle(SportiliPalette.onBrandAccent)
+                        .background(SportiliPalette.brandAccent, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
                 .font(SportiliTypography.label)
             }
