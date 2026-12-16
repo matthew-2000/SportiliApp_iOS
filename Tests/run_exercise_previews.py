@@ -31,7 +31,7 @@ def main():
     ), help="Capture one scenario instead of the complete set")
     args = parser.parse_args()
 
-    devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "booted", "--json"]))
+    devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available" if args.workout else "booted", "--json"]))
     if not any(device["udid"] == args.simulator for group in devices["devices"].values() for device in group):
         parser.error("The requested simulator must already be booted")
 
@@ -48,7 +48,7 @@ def main():
             work / "SportiliApp.xcodeproj",
             ignore=shutil.ignore_patterns("xcuserdata"),
         )
-        prepare_phone_fixture_project(root, work)
+        prepare_phone_fixture_project(root, work, standalone=args.workout)
         entry = work / "SportiliApp/SportiliAppApp.swift"
         original = entry.read_text()
         before, marker, remaining = original.partition("@main\nstruct SportiliAppApp: App {")
@@ -92,7 +92,7 @@ extension WeightSessionEditor {
 
         app = work / "DerivedData/Build/Products/Debug-iphonesimulator/SportiliApp.app"
         if args.workout:
-            run("xcrun", "simctl", "bootstatus", args.simulator, timeout=300)
+            run("xcrun", "simctl", "bootstatus", args.simulator, "-b", timeout=300)
         run("xcrun", "simctl", "install", args.simulator, str(app))
         try:
             scenarios = args.only and (args.only,) or (
