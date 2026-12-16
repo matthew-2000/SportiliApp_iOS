@@ -39,7 +39,11 @@ private struct WorkoutPreviewRoot: View {
                     .padding()
                     .navigationTitle("Live Activity")
             } else {
-                DayView(day: day, detailViewModel: model, autoLoadImages: false)
+                DayView(day: day, detailViewModel: model, imageLoaderFactory: {
+                    let loader = ImageLoader()
+                    loader.error = NSError(domain: "preview", code: 1)
+                    return loader
+                }, autoLoadImages: false)
             }
         }
         .onAppear {
@@ -59,7 +63,6 @@ private struct WorkoutPreviewRoot: View {
         .sheet(item: $editor) { context in
             WeightSessionEditor(context: context, model: model, lastWeight: 45,
                                 actions: ExerciseDetailActions(model: model), singleKey: "preview")
-                .previewInputs(scenario)
         }
     }
 }

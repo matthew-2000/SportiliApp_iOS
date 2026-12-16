@@ -57,24 +57,22 @@ def main():
             raise SystemExit("App entry point changed; review this preview runner before using it.")
         host = (root / "Tests" / ("WorkoutPreviewHost.swift" if args.workout else "ExercisePreviewHost.swift")).read_text()
         if args.workout:
-            # Inject input into the mounted SwiftUI editor in this copy only.
+            # Seed @State before SwiftUI mounts the editor, only in the temporary copy.
             editor = work / "PhoneFeatures/Exercise/WeightSessionEditor.swift"
-            with editor.open("a") as source:
-                source.write("""
-extension WeightSessionEditor {
-    func previewInputs(_ scenario: String) -> some View {
-        onAppear {
-            if scenario == "03-single" {
-                single.weightInput = "47,5"
-            } else {
-                mode = .sets
-                let weights = ["40", "42,5", "45", "47,5"]
-                for index in rows.indices { rows[index].weight = weights[index] }
-            }
+            source = editor.read_text()
+            marker = "        _rows = State(initialValue: drafts)"
+            assert source.count(marker) == 1
+            editor.write_text(source.replace(marker, """
+        var inputs = drafts
+        if ProcessInfo.processInfo.arguments.contains(where: {
+            ["--scenario=04-sets", "--scenario=05-pyramid"].contains($0)
+        }) {
+            _mode = State(initialValue: WeightMode.sets)
+            let weights = ["40", "42,5", "45", "47,5"]
+            for index in inputs.indices { inputs[index].weight = weights[index] }
         }
-    }
-}
-""")
+        _rows = State(initialValue: inputs)
+"""))
         entry.write_text(before + host + modifier_marker + modifiers)
 
         command = [
@@ -113,7 +111,7 @@ extension WeightSessionEditor {
                     "xcrun", "simctl", "launch", args.simulator, bundle_id,
                     "--local-preview", f"--scenario={scenario}",
                 )
-                time.sleep(4)
+                time.sleep(30 if args.workout else 4)
                 if args.workout:
                     running = subprocess.check_output(["xcrun", "simctl", "spawn", args.simulator, "launchctl", "list"], text=True)
                     if not any(bundle_id in line and line.split()[0].isdigit() for line in running.splitlines()):
