@@ -258,6 +258,31 @@ private struct RestLockScreenView: View {
 }
 
 @available(iOSApplicationExtension 16.2, *)
+struct TrainingLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: TrainingAttributes.self) { context in
+            TrainingLockContent(name: context.attributes.name, state: context.state)
+            .widgetURL(context.attributes.url)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Text(context.attributes.name) }
+                DynamicIslandExpandedRegion(.trailing) { Text("\(context.state.sets) serie") }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text("\(context.state.completed) di \(context.state.total) esercizi completati")
+                }
+            } compactLeading: {
+                Image(systemName: "figure.strengthtraining.traditional")
+            } compactTrailing: {
+                Text("\(context.state.completed)/\(context.state.total)")
+            } minimal: {
+                Image(systemName: "figure.strengthtraining.traditional")
+            }
+            .widgetURL(context.attributes.url)
+        }
+    }
+}
+
+@available(iOSApplicationExtension 16.2, *)
 struct RestLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RestAttributes.self) { context in
@@ -329,6 +354,7 @@ struct SportiliWidgets: WidgetBundle {
         WorkoutWidget()
 #if os(iOS)
         RestLiveActivity()
+        TrainingLiveActivity()
 #endif
     }
 }

@@ -11,11 +11,14 @@ struct DayView: View {
     @State var day: Giorno
     var imageLoaderFactory: () -> ImageLoader = { ImageLoader() }
     var autoLoadImages: Bool = true
-    /// One model for the whole day: the rows show which exercises already have weights today.
+    @ObservedObject private var workouts = CurrentWorkoutStore.shared
+    @State private var confirming = false
+    private let scope: String
     @StateObject private var progressModel: ExerciseDetailViewModel
 
     init(
         day: Giorno,
+        plan: Date? = nil,
         detailViewModel: ExerciseDetailViewModel? = nil,
         imageLoaderFactory: @escaping () -> ImageLoader = { ImageLoader() },
         autoLoadImages: Bool = true
@@ -24,15 +27,34 @@ struct DayView: View {
         self.imageLoaderFactory = imageLoaderFactory
         self.autoLoadImages = autoLoadImages
         let code = UserDefaults.standard.string(forKey: "code") ?? ""
+        scope = "\(code)/\(plan?.timeIntervalSince1970 ?? 0)/\(day.id)"
         _progressModel = StateObject(wrappedValue: detailViewModel ?? ExerciseDetailViewModel(userCode: code))
     }
 
     var body: some View {
-        let exercises = day.gruppiMuscolari.flatMap(\.esercizi)
-        let doneCount = exercises.filter { isLoggedToday($0) }.count
+        let exercises = day.gruppiMuscolari.flatMap { group in
+            group.esercizi.map { ActiveWorkout.checks("\(group.id)/\($0.id)", $0.serie) }
+        }
+        let active = workouts.value?.scope == scope ? workouts.value : nil
+        let doneCount = exercises.filter { active?.complete($0) == true }.count
 
         ScrollViewReader { proxy in
             List {
+                Button(active == nil ? "Avvia allenamento" : "Termina allenamento") {
+                    if workouts.value != nil { confirming = true }
+                    else { workouts.save(ActiveWorkout(scope: scope, name: day.name, exercises: exercises)) }
+                }
+                .buttonStyle(SportiliPrimaryButtonStyle())
+                .disabled(exercises.isEmpty || scope.hasPrefix("/"))
+                .confirmationDialog(active == nil ? "Sostituire l’allenamento in corso?" : "Terminare l’allenamento?",
+                                    isPresented: $confirming, titleVisibility: .visible) {
+                    Button(active == nil ? "Sostituisci" : "Termina", role: .destructive) {
+                        workouts.save(active == nil ? ActiveWorkout(scope: scope, name: day.name, exercises: exercises) : nil)
+                    }
+                    Button("Annulla", role: .cancel) {}
+                } message: {
+                    Text("Le spunte verranno azzerate. I pesi salvati restano nello storico.")
+                }
                 DayProgressHeader(
                     summary: daySummary,
                     done: doneCount,
@@ -47,7 +69,9 @@ struct DayView: View {
                 ForEach(day.gruppiMuscolari, id: \.id) { gruppo in
                     Section(header: GruppoRow(gruppo: gruppo).id(gruppo.id)) {
                         ForEach(gruppo.esercizi, id: \.id) { esercizio in
-                            let done = isLoggedToday(esercizio)
+                            let key = "\(gruppo.id)/\(esercizio.id)"
+                            let checks = ActiveWorkout.checks(key, esercizio.serie)
+                            let done = active?.complete(checks) == true
                             NavigationLink(
                                 destination: EsercizioView(
                                     giornoId: day.id,
@@ -74,7 +98,7 @@ struct DayView: View {
                                                 .font(.system(size: 20))
                                                 .foregroundStyle(SportiliPalette.onSuccessContainer)
                                                 .padding(8)
-                                                .accessibilityLabel("Pesi registrati oggi")
+                                                .accessibilityLabel("Esercizio completato")
                                         }
                                     }
                             }
@@ -82,6 +106,12 @@ struct DayView: View {
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                            if let active {
+                                WorkoutChecks(workout: active, name: esercizio.name, checks: checks,
+                                              hasSets: checks != [key]) { keys in
+                                    workouts.toggle(keys, session: active.id, exercises: exercises)
+                                }
+                            }
                         }
                     }
                 }
@@ -97,14 +127,6 @@ struct DayView: View {
         }
         .navigationTitle(Text("\(day.name)"))
         .navigationBarTitleDisplayMode(.large)
-    }
-
-    private func isLoggedToday(_ esercizio: Esercizio) -> Bool {
-        isExerciseLoggedToday(
-            names: exerciseNameParts(from: esercizio.name),
-            sessions: { progressModel.weightSessions[ExerciseDetailViewModel.makeExerciseKey(from: $0)] ?? [] },
-            singles: { progressModel.data(for: progressModel.exerciseKey(from: $0))?.sortedWeightLogs ?? [] }
-        )
     }
 
     private var daySummary: String {
@@ -128,6 +150,38 @@ func isExerciseLoggedToday(
     }
 }
 
+private struct WorkoutChecks: View {
+    let workout: ActiveWorkout
+    let name: String
+    let checks: [String]
+    let hasSets: Bool
+    let toggle: ([String]) -> Void
+
+    private func check(_ label: String, _ keys: [String]) -> some View {
+        let selected = workout.complete(keys)
+        return Button { toggle(keys) } label: {
+            Label(label, systemImage: selected ? "checkmark.circle.fill" : "circle")
+                .frame(minHeight: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("\(name), \(label)")
+        .accessibilityValue(selected ? "Completato" : "Da completare")
+    }
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 16) {
+                check("Esercizio", checks)
+                if hasSets {
+                    ForEach(checks.indices, id: \.self) { index in
+                        check("Serie \(index + 1)", [checks[index]])
+                    }
+                }
+            }
+        }
+    }
+}
+
 private struct DayProgressHeader: View {
     let summary: String
     let done: Int
@@ -142,7 +196,7 @@ private struct DayProgressHeader: View {
                 .foregroundStyle(SportiliPalette.onSurfaceMuted)
             if total > 0 {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Oggi: \(done) di \(total) esercizi con pesi")
+                    Text("\(done) di \(total) esercizi completati")
                         .font(SportiliTypography.label)
                     ProgressView(value: Double(done), total: Double(total))
                         .tint(SportiliPalette.brandAccent)

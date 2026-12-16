@@ -2,6 +2,34 @@ import Foundation
 import WidgetKit
 #if os(iOS)
 import ActivityKit
+import SwiftUI
+
+@available(iOS 16.2, *)
+struct TrainingAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var completed: Int
+        var total: Int
+        var sets: Int
+    }
+    var id: UUID
+    var name: String
+    var url: URL?
+}
+
+@available(iOS 16.2, *)
+struct TrainingLockContent: View {
+    let name: String
+    let state: TrainingAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(name, systemImage: "figure.strengthtraining.traditional").font(.headline)
+            Text("\(state.completed) di \(state.total) esercizi · \(state.sets) serie completate")
+            ProgressView(value: Double(state.completed), total: Double(max(1, state.total)))
+        }
+        .padding()
+    }
+}
 
 @available(iOS 16.2, *)
 struct RestAttributes: ActivityAttributes {

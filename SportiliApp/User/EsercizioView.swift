@@ -60,6 +60,50 @@ func parsedWeightInput(_ input: String) -> Double? {
     return weight
 }
 
+/// Single weights use the legacy exercise key, which can differ from the sets key.
+final class WeightActions: ObservableObject {
+    @Published var weightInput = ""
+    @Published var weightError: String?
+    @Published private(set) var isWeightSaving = false
+    @Published var weightDialogMode: WeightDialogMode = .create
+    private let actions: ExerciseDetailActions
+    private let key: String
+
+    init(_ actions: ExerciseDetailActions, key: String) {
+        self.actions = actions
+        self.key = key
+    }
+
+    func dismissWeightSheet() {
+        guard !isWeightSaving else { return }
+        weightDialogMode = .hidden
+        weightInput = ""
+    }
+
+    func handleWeightConfirm() {
+        guard !isWeightSaving, weightDialogMode != .hidden else { return }
+        guard let value = parsedWeightInput(weightInput) else {
+            weightError = "Inserisci un numero maggiore di zero."
+            return
+        }
+        weightError = nil
+        isWeightSaving = true
+        let completion: (Result<WeightLog, ExerciseDataError>) -> Void = { [weak self] result in
+            guard let self else { return }
+            self.isWeightSaving = false
+            switch result {
+            case .success: self.dismissWeightSheet()
+            case .failure(let failure): self.weightError = failure.localizedDescription
+            }
+        }
+        if case .edit(let record) = weightDialogMode {
+            actions.updateWeight(key, record.id, value, completion)
+        } else {
+            actions.addWeight(key, value, completion)
+        }
+    }
+}
+
 // MARK: - Main View
 
 struct EsercizioView: View {
@@ -72,11 +116,6 @@ struct EsercizioView: View {
     @State private var selectedPartIndex = 0
 
     // Peso
-    @State private var weightDialogMode: WeightDialogMode = .hidden
-    @State private var weightInput: String = ""
-    @State private var dialogExerciseKey: String
-    @State private var isWeightSaving = false
-    @State private var weightError: String?
     @State private var sessionEditor: WeightSessionEditorContext?
 
     // Note
@@ -127,7 +166,6 @@ struct EsercizioView: View {
 
         let initialPartName = EsercizioView.primaryExerciseName(from: esercizio.name)
         let initialKey = resolvedViewModel.exerciseKey(from: initialPartName)
-        _dialogExerciseKey = State(initialValue: initialKey)
 
         let initialNote = resolvedViewModel.data(for: initialKey)?.noteUtente ?? ""
         _noteInput = State(initialValue: initialNote)
@@ -179,7 +217,9 @@ struct EsercizioView: View {
         let sortedLogs = currentData?.sortedWeightLogs ?? []
         let sessions = viewModel.weightSessions[sessionKey] ?? []
         let maxPoints = progressPoints(sessions: sessions, singles: sortedLogs, metric: .max)
-        let prescribedReps = Self.exerciseParts(from: esercizio.name).count == 1 ? workoutRepetitions(from: esercizio.serie) : []
+        let prescriptionParts = esercizio.serie.components(separatedBy: "+")
+        let prescribedReps = prescriptionParts.count == parts.count && prescriptionParts.indices.contains(currentIndex)
+            ? workoutRepetitions(from: prescriptionParts[currentIndex]) : []
         let savedNote = currentData?.noteUtente ?? ""
         let isNoteDirty = noteInput != savedNote
         let canManageData = !viewModel.userCode.isEmpty
@@ -300,8 +340,8 @@ struct EsercizioView: View {
                                     in: RoundedRectangle(cornerRadius: SportiliShape.control, style: .continuous))
                 }
                 .accessibilityLabel("Avvia timer di recupero")
-                Button { openPrimaryEntry(prescribedReps: prescribedReps, sessionKey: sessionKey, partName: currentPartName, key: currentKey) } label: {
-                    Label(prescribedReps.isEmpty ? "Registra peso" : "Registra pesi", systemImage: "plus")
+                Button { openPrimaryEntry(prescribedReps: prescribedReps, sessionKey: sessionKey, partName: currentPartName) } label: {
+                    Label("Registra peso", systemImage: "plus")
                 }
                 .buttonStyle(SportiliPrimaryButtonStyle())
                 .disabled(!canManageData)
@@ -311,25 +351,6 @@ struct EsercizioView: View {
             .padding(.bottom, 6)
             .background(.bar)
         }
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Menu {
-                    Button(prescribedReps.isEmpty ? "Registra pesi per serie" : "Registra un peso singolo") {
-                        if prescribedReps.isEmpty {
-                            sessionEditor = WeightSessionEditorContext(key: sessionKey, name: currentPartName, reps: [])
-                        } else {
-                            dialogExerciseKey = currentKey
-                            weightDialogMode = .create
-                            weightInput = ""
-                            weightError = nil
-                        }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle").accessibilityLabel("Altre azioni")
-                }
-                .disabled(!canManageData)
-            }
-        }
         .fullScreenCover(isPresented: $showFullScreenImage) {
             Group {
                 if let image = imageLoader.image {
@@ -337,19 +358,9 @@ struct EsercizioView: View {
                 }
             }
         }
-        .sheet(isPresented: weightSheetBinding) {
-            WeightEntrySheet(
-                mode: weightDialogMode,
-                weightInput: $weightInput,
-                isSaving: isWeightSaving,
-                errorMessage: weightError,
-                onConfirm: handleWeightConfirm,
-                onCancel: dismissWeightSheet,
-                lastWeight: sortedLogs.last?.weight
-            )
-        }
         .sheet(item: $sessionEditor) { context in
-            WeightSessionEditor(context: context, model: viewModel)
+            WeightSessionEditor(context: context, model: viewModel, lastWeight: sortedLogs.last?.weight,
+                                actions: actions, singleKey: currentKey)
         }
         .sheet(isPresented: $showTimerSheet) {
             TimerSheet(riposo: esercizio.riposo ?? "", exerciseName: esercizio.name)
@@ -442,14 +453,9 @@ struct EsercizioView: View {
             let newPartName = Self.partName(at: newIndex, from: parts, fallback: esercizio.name)
             let newKey = viewModel.exerciseKey(from: newPartName)
 
-            dialogExerciseKey = newKey
             syncNote(for: newKey, force: true)
 
             // reset transiente
-            weightDialogMode = .hidden
-            weightInput = ""
-            isWeightSaving = false
-            weightError = nil
             noteError = nil
             deletionContext = nil
             sessionEditor = nil
@@ -458,26 +464,10 @@ struct EsercizioView: View {
         }
     }
 
-    // MARK: - Bindings
-
-    private var weightSheetBinding: Binding<Bool> {
-        Binding(
-            get: { weightDialogMode != .hidden },
-            set: { if !$0 { dismissWeightSheet() } }
-        )
-    }
-
     // MARK: - Helpers
 
-    private func openPrimaryEntry(prescribedReps: [Int], sessionKey: String, partName: String, key: String) {
-        if !prescribedReps.isEmpty {
-            sessionEditor = WeightSessionEditorContext(key: sessionKey, name: partName, reps: prescribedReps)
-        } else {
-            dialogExerciseKey = key
-            weightDialogMode = .create
-            weightInput = ""
-            weightError = nil
-        }
+    private func openPrimaryEntry(prescribedReps: [Int], sessionKey: String, partName: String) {
+        sessionEditor = WeightSessionEditorContext(key: sessionKey, name: partName, reps: prescribedReps)
     }
 
     private func loadExerciseImage(for partName: String) {
@@ -512,56 +502,6 @@ struct EsercizioView: View {
 
     private func showError(_ message: String) {
         errorAlert = ErrorAlert(message: message)
-    }
-
-    private func dismissWeightSheet() {
-        guard !isWeightSaving else { return }
-        weightDialogMode = .hidden
-        weightInput = ""
-    }
-
-    // MARK: - Weight actions
-
-    private func handleWeightConfirm() {
-        guard !isWeightSaving else { return }
-        guard let weightValue = parsedWeightInput(weightInput) else {
-            weightError = "Inserisci un numero maggiore di zero."
-            return
-        }
-        weightError = nil
-
-        let key = dialogExerciseKey
-        isWeightSaving = true
-
-        switch weightDialogMode {
-        case .create:
-            actions.addWeight(key, weightValue) { result in
-                isWeightSaving = false
-                switch result {
-                case .success:
-                    showToast(message: "Peso salvato")
-                    dismissWeightSheet()
-                case .failure(let message):
-                    weightError = message.errorDescription ?? "Errore sconosciuto"
-                }
-            }
-
-        case .edit(let record):
-            actions.updateWeight(key, record.id, weightValue) { result in
-                isWeightSaving = false
-                switch result {
-                case .success:
-                    showToast(message: "Peso aggiornato")
-                    dismissWeightSheet()
-                case .failure(let message):
-                    weightError = message.errorDescription ?? "Errore sconosciuto"
-                }
-            }
-
-        case .hidden:
-            isWeightSaving = false
-            break
-        }
     }
 
     private func handleDeletion(context: WeightDeletionContext) {

@@ -223,6 +223,7 @@ final class SurfaceSession {
         if d.string(forKey: "surface.identity") != identity {
             d.set(identity, forKey: "surface.identity")
             WorkoutSurface.clear(); PhoneRestTimer.shared.stop()
+            CurrentWorkoutStore.shared.save(nil)
         }
     }
 }
@@ -231,4 +232,62 @@ final class SurfaceSession {
 final class SurfaceRoute: ObservableObject {
     static let shared = SurfaceRoute()
     @Published var url: URL?
+}
+
+@MainActor
+final class CurrentWorkoutStore: ObservableObject {
+    static let shared = CurrentWorkoutStore()
+    @Published private(set) var value: ActiveWorkout?
+    private let key = "activeWorkout.v1"
+    private var pending: Task<Void, Never>?
+
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: key) {
+            value = try? JSONDecoder().decode(ActiveWorkout.self, from: data)
+        }
+        syncActivity(start: false)
+    }
+
+    func toggle(_ keys: [String], session: UUID, exercises: [[String]]) {
+        guard var current = value, current.id == session else { return }
+        current.exercises = exercises
+        current.toggle(keys)
+        save(current)
+    }
+
+    func save(_ workout: ActiveWorkout?) {
+        let starting = workout != nil && value?.id != workout?.id
+        value = workout
+        if let workout {
+            UserDefaults.standard.set(try? JSONEncoder().encode(workout), forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        syncActivity(start: starting)
+    }
+
+    // Serialize updates and endings, including rapid taps and session replacement.
+    private func syncActivity(start: Bool) {
+        guard #available(iOS 16.2, *) else { return }
+        let previous = pending
+        let workout = value
+        let url = WorkoutSurface.current?.url
+        pending = Task {
+            await previous?.value
+            let activities = Activity<TrainingAttributes>.activities
+            for activity in activities where activity.attributes.id != workout?.id {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+            guard let workout, value?.id == workout.id, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+            let state = TrainingAttributes.ContentState(completed: workout.completed, total: workout.exercises.count,
+                sets: workout.exercises.flatMap { $0 }.filter { $0.split(separator: "/").count == 3 && workout.checked.contains($0) }.count)
+            let content = ActivityContent(state: state, staleDate: nil)
+            if let activity = activities.first(where: { $0.attributes.id == workout.id }) {
+                await activity.update(content)
+            } else if start && UIApplication.shared.applicationState == .active {
+                let attributes = TrainingAttributes(id: workout.id, name: workout.name, url: url)
+                _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)
+            }
+        }
+    }
 }

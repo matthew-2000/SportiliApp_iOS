@@ -81,7 +81,7 @@ struct HomeView: View {
         .onReceive(SurfaceRoute.shared.$url) { url in openSurfaceURL(url) }
         .onChange(of: schedaViewModel.isLoading) { _ in openSurfaceURL(SurfaceRoute.shared.url) }
         .navigationDestination(isPresented: Binding(get: { linkedDay != nil }, set: { if !$0 { linkedDay = nil } })) {
-            if let day = linkedDay { DayView(day: day) }
+            if let day = linkedDay { DayView(day: day, plan: schedaViewModel.scheda?.dataInizio) }
         }
         .alert("Giorno non disponibile", isPresented: $linkUnavailable) { Button("Torna alla scheda") {} } message: { Text("Scegli un giorno dalla scheda aggiornata.") }
         .alert("Richiesta fuori orario", isPresented: $showOutsideWindowConfirmation) {
@@ -156,7 +156,7 @@ struct HomeView: View {
                         .padding(.vertical, SportiliSpacing.standard)
                 } else {
                     ForEach(Array(scheda.giorni.enumerated()), id: \.element.id) { index, giorno in
-                        NavigationLink(destination: DayView(day: giorno)) {
+                        NavigationLink(destination: DayView(day: giorno, plan: scheda.dataInizio)) {
                             DayRow(day: giorno, position: index + 1, isLastOpened: giorno.id == lastOpenedDayID)
                         }
                         .accessibilityHint("Apre l'allenamento \(giorno.name)")
@@ -379,7 +379,7 @@ private struct SchedaProgressCard: View {
                 Button { onOpenDay(nextDay) } label: {
                     HStack(spacing: SportiliSpacing.small) {
                         Image(systemName: "play.fill").accessibilityHidden(true)
-                        Text("Inizia allenamento")
+                        Text("Apri giornata")
                             .font(SportiliTypography.title)
                     }
                     .foregroundStyle(SportiliPalette.onBrandAccent)
@@ -389,7 +389,7 @@ private struct SchedaProgressCard: View {
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Prossimo allenamento: \(nextDay.name)")
-                .accessibilityHint("Inizia allenamento")
+                .accessibilityHint("Apri giornata")
                 .accessibilityAddTraits(.isButton)
             }
 

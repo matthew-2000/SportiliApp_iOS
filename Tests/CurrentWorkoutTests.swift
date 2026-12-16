@@ -1,0 +1,30 @@
+import Foundation
+
+precondition(WeightMode(editingSets: false) == .single)
+precondition(WeightMode(editingSets: true) == .sets)
+for pattern in ["1/1/1/1", "8/8/8/8", "12/10/8"] {
+    let reps = workoutRepetitions(from: pattern)
+    precondition(reps == pattern.split(separator: "/").compactMap { Int($0) })
+    let entry = WorkoutWeightSession(id: "test", timestamp: 1790000000000,
+        sets: reps.enumerated().map { WorkoutWeightSet(reps: $0.element, weight: 20.5 + Double($0.offset)) })
+    precondition(WorkoutWeightSession.parse(id: entry.id, value: entry.firebaseValue) == entry)
+}
+precondition(workoutRepetitions(from: "8//8").isEmpty)
+let keys = ActiveWorkout.checks("a/e", "8/8/8/8")
+let other = ActiveWorkout.checks("b/e", "8/8/8/8")
+var first = ActiveWorkout(scope: "owner/card/day", name: "A", exercises: [keys, other])
+first.toggle([keys[0]])
+precondition(first.completed == 0)
+first.toggle(keys)
+precondition(first.completed == 1 && !first.complete(other))
+let restored = try JSONDecoder().decode(ActiveWorkout.self, from: JSONEncoder().encode(first))
+precondition(restored.id == first.id && restored.checked == first.checked)
+first.toggle([keys[2]])
+precondition(first.completed == 0)
+first.toggle(keys)
+first.toggle(keys)
+precondition(first.checked.isEmpty)
+let next = ActiveWorkout(scope: first.scope, name: first.name, exercises: first.exercises)
+precondition(next.id != restored.id && next.checked.isEmpty)
+precondition(ActiveWorkout.checks("a/e", "a tempo") == ["a/e"])
+print("PASS: weight mode, slash positions, workout checks, restoration and isolation")

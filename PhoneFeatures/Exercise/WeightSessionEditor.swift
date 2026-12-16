@@ -40,14 +40,24 @@ struct WeightSessionEditor: View {
     @ObservedObject var model: ExerciseDetailViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var rows: [WeightSetDraft]
-    @State private var isSaving = false
+    @State private var savingSets = false
+    @StateObject private var single: WeightActions
+    private var isSaving: Bool { savingSets || single.isWeightSaving }
     @State private var error: String?
     @State private var confirmsDiscard = false
     private let initialRows: [WeightSetDraft]
     private let sessionID: String
     private let timestamp: Double
 
-    init(context: WeightSessionEditorContext, model: ExerciseDetailViewModel) {
+    @FocusState private var focused: String?
+    @State private var mode: WeightMode
+    private let lastWeight: Double?
+
+    init(context: WeightSessionEditorContext, model: ExerciseDetailViewModel,
+         lastWeight: Double? = nil, actions: ExerciseDetailActions, singleKey: String) {
+        _single = StateObject(wrappedValue: WeightActions(actions, key: singleKey))
+        self.lastWeight = lastWeight
+        _mode = State(initialValue: WeightMode(editingSets: context.session != nil))
         self.context = context
         self.model = model
         let drafts = context.session?.sets.map { WeightSetDraft(reps: String($0.reps), weight: String($0.weight)) }
@@ -91,6 +101,7 @@ struct WeightSessionEditor: View {
             .accessibilityLabel("Diminuisci \(label.lowercased())")
             TextField(title, text: text)
                 .keyboardType(keyboard)
+                .focused($focused, equals: label)
                 .multilineTextAlignment(.center)
                 .font(SportiliTypography.title.monospacedDigit())
                 .frame(width: 72)
@@ -111,7 +122,26 @@ struct WeightSessionEditor: View {
                 Section {
                     Text(context.name).font(SportiliTypography.headline)
                     if context.session == nil {
-                        if let previous = lastCompatible {
+                        Picker("Modalità", selection: $mode) {
+                            Text("Peso singolo").tag(WeightMode.single)
+                            Text("Pesi per serie").tag(WeightMode.sets)
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: mode) { _ in focused = nil; error = nil }
+                        if mode == .single ? rows != initialRows : !single.weightInput.isEmpty {
+                            Text("Salvando, la bozza dell’altra modalità verrà scartata.")
+                        }
+                        if mode == .single {
+                            TextField("Peso (kg)", text: $single.weightInput)
+                                .keyboardType(.decimalPad)
+                                .focused($focused, equals: "single")
+                                .accessibilityLabel("Peso in kg")
+                                .accessibilityIdentifier("Peso (kg)")
+                                .onChange(of: single.weightInput) { _ in single.weightError = nil }
+                            if let lastWeight {
+                                Button("Usa ultimo peso: \(editableKg(lastWeight)) kg") { single.weightInput = editableKg(lastWeight) }
+                            }
+                        } else if let previous = lastCompatible {
                             Button {
                                 for index in rows.indices { rows[index].weight = editableKg(previous.sets[index].weight) }
                                 error = nil
@@ -132,71 +162,90 @@ struct WeightSessionEditor: View {
                     }
                 }.disabled(isSaving)
 
-                ForEach($rows) { $row in
-                    let index = rows.firstIndex { $0.id == row.id } ?? 0
-                    let last = lastSet(at: index)
-                    Section {
-                        stepperRow(
-                            title: "Ripetizioni",
-                            text: $row.reps,
-                            keyboard: .numberPad,
-                            label: "Ripetizioni serie \(index + 1)",
-                            minus: { row.reps = steppedReps(row.reps, delta: -1) },
-                            plus: { row.reps = steppedReps(row.reps, delta: 1) }
-                        )
-                        stepperRow(
-                            title: "Peso (kg)",
-                            text: $row.weight,
-                            keyboard: .decimalPad,
-                            label: "Peso in kg serie \(index + 1)",
-                            minus: { row.weight = steppedWeight(row.weight, fallback: last?.weight, delta: -WeightStep.kg) },
-                            plus: { row.weight = steppedWeight(row.weight, fallback: last?.weight, delta: WeightStep.kg) }
-                        )
-                    } header: {
-                        HStack {
-                            Text("Serie \(index + 1)")
-                            Spacer()
-                            if let last {
-                                Text("Ultima volta: \(last.reps) × \(formatKg(last.weight)) kg")
-                                    .textCase(nil)
-                            }
-                            if rows.count > 1 {
-                                Button(role: .destructive) { rows.removeAll { $0.id == row.id } } label: {
-                                    Image(systemName: "minus.circle").frame(minWidth: 44, minHeight: 44)
+                if mode == .sets {
+                    ForEach($rows) { $row in
+                        let index = rows.firstIndex { $0.id == row.id } ?? 0
+                        let last = lastSet(at: index)
+                        Section {
+                            stepperRow(
+                                title: "Ripetizioni",
+                                text: $row.reps,
+                                keyboard: .numberPad,
+                                label: "Ripetizioni serie \(index + 1)",
+                                minus: { row.reps = steppedReps(row.reps, delta: -1) },
+                                plus: { row.reps = steppedReps(row.reps, delta: 1) }
+                            )
+                            stepperRow(
+                                title: "Peso (kg)",
+                                text: $row.weight,
+                                keyboard: .decimalPad,
+                                label: "Peso in kg serie \(index + 1)",
+                                minus: { row.weight = steppedWeight(row.weight, fallback: last?.weight, delta: -WeightStep.kg) },
+                                plus: { row.weight = steppedWeight(row.weight, fallback: last?.weight, delta: WeightStep.kg) }
+                            )
+                        } header: {
+                            HStack {
+                                Text("Serie \(index + 1)")
+                                Spacer()
+                                if let last {
+                                    Text("Ultima volta: \(last.reps) × \(formatKg(last.weight)) kg")
+                                        .textCase(nil)
                                 }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Rimuovi serie \(index + 1)")
+                                if rows.count > 1 && index >= max(1, context.reps.count) {
+                                    Button(role: .destructive) { rows.removeAll { $0.id == row.id } } label: {
+                                        Image(systemName: "minus.circle").frame(minWidth: 44, minHeight: 44)
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel("Rimuovi serie \(index + 1)")
+                                }
                             }
-                        }
-                    }.disabled(isSaving)
+                        }.disabled(isSaving)
+                    }
+                    if rows.count < 20 {
+                        Button("Aggiungi serie") { rows.append(WeightSetDraft(reps: "", weight: "")) }.disabled(isSaving)
+                    }
+                    Text("Compila tutte le serie prima di salvare. Per i decimali puoi usare la virgola o il punto.")
+                        .font(SportiliTypography.bodySmall)
                 }
-                if rows.count < 20 {
-                    Button("Aggiungi serie") { rows.append(WeightSetDraft(reps: "", weight: "")) }.disabled(isSaving)
-                }
-                Text("Compila tutte le serie prima di salvare. Per i decimali puoi usare la virgola o il punto.")
-                    .font(SportiliTypography.bodySmall)
-                if let error { Text(error).foregroundStyle(SportiliPalette.onCriticalContainer) }
                 if isSaving { ProgressView("Salvataggio pesi…") }
+            }
+            .onChange(of: single.weightDialogMode) { newMode in
+                if newMode == .hidden { dismiss() }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let error = mode == .single ? single.weightError : error {
+                    Text(error).foregroundStyle(SportiliPalette.onCriticalContainer)
+                        .padding().frame(maxWidth: .infinity).background(.bar)
+                }
             }
             .navigationTitle(context.session == nil ? "Registra pesi" : "Modifica pesi")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Fine") { focused = nil }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annulla") {
-                        if rows != initialRows { confirmsDiscard = true } else { dismiss() }
+                        if rows != initialRows || !single.weightInput.isEmpty { confirmsDiscard = true } else { dismiss() }
                     }.disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Salva pesi") {
+                    Button(mode == .single ? "Salva" : "Salva pesi") {
                         guard !isSaving else { return }
+                        focused = nil
+                        if mode == .single {
+                            single.handleWeightConfirm()
+                            return
+                        }
                         let sets = rows.compactMap(\.value)
                         guard sets.count == rows.count else {
                             error = "Controlla ogni serie: ripetizioni da 1 a 1000 e peso maggiore di zero."; return
                         }
                         error = nil
-                        isSaving = true
+                        savingSets = true
                         model.saveWeightSession(for: context.key, session: WorkoutWeightSession(id: sessionID, timestamp: timestamp, sets: sets)) { result in
-                            isSaving = false
+                            savingSets = false
                             switch result {
                             case .success: dismiss()
                             case .failure(let failure): error = failure.localizedDescription
@@ -205,7 +254,7 @@ struct WeightSessionEditor: View {
                     }.disabled(isSaving)
                 }
             }
-            .interactiveDismissDisabled(isSaving || rows != initialRows)
+            .interactiveDismissDisabled(isSaving || rows != initialRows || !single.weightInput.isEmpty)
             .alert("Scartare i pesi inseriti?", isPresented: $confirmsDiscard) {
                 Button("Scarta modifiche", role: .destructive) { dismiss() }
                 Button("Continua a modificare", role: .cancel) { }

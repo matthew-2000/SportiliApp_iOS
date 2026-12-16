@@ -23,7 +23,9 @@ def main():
     parser.add_argument("--simulator", required=True, help="Booted simulator UDID")
     parser.add_argument("--output", required=True, type=Path, help="Logs and screenshots directory")
     parser.add_argument("--packages", type=Path, help="Existing resolved SourcePackages directory")
-    parser.add_argument("--only", choices=(
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--workout", action="store_true")
+    options.add_argument("--only", choices=(
         "day", "exercise", "fullscreen", "empty", "history", "timer",
         "weight-keyboard", "saving", "font", "dark",
     ), help="Capture one scenario instead of the complete set")
@@ -53,7 +55,26 @@ def main():
         _, modifier_marker, modifiers = remaining.partition("\nstruct MontserratFontModifier:")
         if not marker or not modifier_marker:
             raise SystemExit("App entry point changed; review this preview runner before using it.")
-        host = (root / "Tests/ExercisePreviewHost.swift").read_text()
+        host = (root / "Tests" / ("WorkoutPreviewHost.swift" if args.workout else "ExercisePreviewHost.swift")).read_text()
+        if args.workout:
+            # Inject input into the mounted SwiftUI editor in this copy only.
+            editor = work / "PhoneFeatures/Exercise/WeightSessionEditor.swift"
+            with editor.open("a") as source:
+                source.write("""
+extension WeightSessionEditor {
+    func previewInputs(_ scenario: String) -> some View {
+        onAppear {
+            if scenario == "03-single" {
+                single.weightInput = "47,5"
+            } else {
+                mode = .sets
+                let weights = ["40", "42,5", "45", "47,5"]
+                for index in rows.indices { rows[index].weight = weights[index] }
+            }
+        }
+    }
+}
+""")
         entry.write_text(before + host + modifier_marker + modifiers)
 
         command = [
@@ -76,6 +97,8 @@ def main():
                 "day", "exercise", "fullscreen", "empty", "history", "timer", "weight-keyboard",
                 "saving", "font", "dark",
             )
+            if args.workout:
+                scenarios = ("01-day", "02-progress", "03-single", "04-sets", "05-pyramid", "06-activity-content")
             for scenario in scenarios:
                 subprocess.run(
                     ["xcrun", "simctl", "terminate", args.simulator, bundle_id],
@@ -87,6 +110,10 @@ def main():
                     "--local-preview", f"--scenario={scenario}",
                 )
                 time.sleep(4)
+                if args.workout:
+                    running = subprocess.check_output(["xcrun", "simctl", "spawn", args.simulator, "launchctl", "list"], text=True)
+                    if not any(bundle_id in line and line.split()[0].isdigit() for line in running.splitlines()):
+                        raise RuntimeError(f"Preview app exited during {scenario}")
                 image = output / f"{scenario}.png"
                 run("xcrun", "simctl", "io", args.simulator, "screenshot", str(image))
                 print(f"REVIEW: {image}", flush=True)

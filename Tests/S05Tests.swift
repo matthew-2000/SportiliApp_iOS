@@ -12,7 +12,7 @@ let localActions = ExerciseDetailActions(addWeight: { key, weight, completion in
 }, updateWeight: { key, id, weight, completion in
     capturedKey = key; capturedWeight = weight; writeCount += 1; pending = completion
 }, updateNote: { _, _, _ in preconditionFailure("Unexpected note call") })
-let handler = WeightActions(localActions)
+let handler = WeightActions(localActions, key: "lite")
 handler.weightInput = "NaN"; handler.handleWeightConfirm()
 precondition(handler.weightError != nil && writeCount == 0)
 handler.weightInput = "47,5"; handler.handleWeightConfirm()
@@ -30,7 +30,7 @@ pending?(.success(WeightLog(id: "old", timestamp: 1790000000000, weight: 50.25))
 precondition(capturedWeight == 50.25 && capturedKey == "lite" && handler.weightDialogMode == .hidden)
 print("PASS: real weight handler invalid/pending/duplicate/cancel/failure/retry/edit and legacy key")
 let model = ExerciseDetailViewModel(userCode: "test", autoObserve: false, initialData: ["lite": UserExerciseData(noteUtente: "nota")])
-let real = WeightActions(ExerciseDetailActions(model: model))
+let real = WeightActions(ExerciseDetailActions(model: model), key: "lite")
 real.weightInput = "25,5"; real.handleWeightConfirm()
 RunLoop.main.run(until: Date().addingTimeInterval(0.05))
 precondition(Database.shared.writes.count == 1 && Database.shared.writes[0].hasPrefix("users/test/exerciseData/lite/weightLogs/"))

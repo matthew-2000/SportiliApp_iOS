@@ -51,7 +51,7 @@ def main():
         replace(content, "@StateObject private var alerts = AlertsViewModel()", "@StateObject private var alerts = S11Fixture.alerts")
         replace(content, "SettingsView()", "SettingsView(signOut: {}, clearSessionDefaults: {})")
         home = work / "SportiliApp/User/HomeView.swift"
-        replace(home, "DayView(day: giorno)", "DayView(day: giorno, detailViewModel: S11Fixture.details, imageLoaderFactory: S11Fixture.image, autoLoadImages: false)")
+        replace(home, "DayView(day: giorno, plan: scheda.dataInizio)", "DayView(day: giorno, plan: scheda.dataInizio, detailViewModel: S11Fixture.details, imageLoaderFactory: S11Fixture.image, autoLoadImages: false)")
         replace(home, "schedaViewModel.fetchScheda", "S11Fixture.retry")
         settings = work / "SportiliApp/User/SettingsView.swift"
         replace(settings, "LoginView()", "LoginView(login: S11Fixture.login())")
