@@ -91,6 +91,8 @@ extension WeightSessionEditor {
             run(*command, stdout=log, stderr=subprocess.STDOUT)
 
         app = work / "DerivedData/Build/Products/Debug-iphonesimulator/SportiliApp.app"
+        if args.workout:
+            run("xcrun", "simctl", "bootstatus", args.simulator, timeout=300)
         run("xcrun", "simctl", "install", args.simulator, str(app))
         try:
             scenarios = args.only and (args.only,) or (

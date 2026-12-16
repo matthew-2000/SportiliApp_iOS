@@ -21,7 +21,7 @@ jobs:
           groups = json.load(sys.stdin)["devices"]
           phones = [d for k in sorted(groups, reverse=True) if ".iOS-" in k for d in groups[k] if d["name"].startswith("iPhone")]
           print(next((d for d in phones if "Pro Max" in d["name"]), phones[0])["udid"])')
-          xcrun simctl bootstatus "$device" -b
+          xcrun simctl boot "$device"
           echo "DEVICE=$device" >> "$GITHUB_ENV"
       - name: Capture workout screens
         run: |
