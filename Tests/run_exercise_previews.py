@@ -85,6 +85,8 @@ extension WeightSessionEditor {
             "-disableAutomaticPackageResolution", "CODE_SIGNING_ALLOWED=NO",
             f"PRODUCT_BUNDLE_IDENTIFIER={bundle_id}", "build",
         ]
+        if args.workout:
+            command.insert(-1, "IPHONEOS_DEPLOYMENT_TARGET=26.0")
         if args.packages:
             command[1:1] = ["-clonedSourcePackagesDirPath", str(args.packages.resolve())]
         with (output / "build.log").open("w") as log:

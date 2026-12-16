@@ -25,7 +25,7 @@ jobs:
       - name: Capture workout screens
         run: |
           python3 Tests/run_exercise_previews.py --workout --simulator "$DEVICE" --output "$RUNNER_TEMP/screens" || {
-            grep -E "error:|failed" "$RUNNER_TEMP/screens/build.log" | tail -20 | sed "s/^/::error::/"
+            grep -E "error:|failed" "$RUNNER_TEMP/screens/build.log" | head -80 | sed "s/^/::error::/"
             exit 1
           }
       - uses: actions/upload-artifact@v6
