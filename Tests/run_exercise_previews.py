@@ -92,7 +92,7 @@ def main():
 
         app = work / "DerivedData/Build/Products/Debug-iphonesimulator/SportiliApp.app"
         if args.workout:
-            run("xcrun", "simctl", "bootstatus", args.simulator, "-b", timeout=300)
+            run("xcrun", "simctl", "bootstatus", args.simulator, "-b", timeout=900)
         run("xcrun", "simctl", "install", args.simulator, str(app))
         try:
             scenarios = args.only and (args.only,) or (
@@ -100,7 +100,7 @@ def main():
                 "saving", "font", "dark",
             )
             if args.workout:
-                scenarios = ("01-day", "02-progress", "03-single", "04-sets", "05-pyramid", "06-activity-content")
+                scenarios = ("04-sets", "05-pyramid", "06-activity-content", "01-day", "02-progress", "03-single")
             for scenario in scenarios:
                 subprocess.run(
                     ["xcrun", "simctl", "terminate", args.simulator, bundle_id],
