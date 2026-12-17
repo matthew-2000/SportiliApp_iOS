@@ -91,7 +91,14 @@ final class S11UITests: XCTestCase {
         tap("Registra peso")
         let weight = app.textFields["Peso (kg)"]
         XCTAssertTrue(weight.waitForExistence(timeout: 4)); weight.tap(); weight.typeText("47,5")
-        capture("weight-keyboard"); tap("Salva")
+        capture("weight-keyboard")
+        let modes = app.segmentedControls.firstMatch
+        XCTAssertTrue(modes.buttons["Peso singolo"].isSelected)
+        modes.buttons["Pesi per serie"].tap()
+        XCTAssertTrue(app.textFields["Peso in kg serie 1"].waitForExistence(timeout: 4))
+        modes.buttons["Peso singolo"].tap()
+        XCTAssertEqual(weight.value as? String, "47,5")
+        tap("Salva")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '47' AND label CONTAINS 'kg'")).firstMatch.waitForExistence(timeout: 4))
         capture("weight-saved")
         tap("Modifica nota personale")

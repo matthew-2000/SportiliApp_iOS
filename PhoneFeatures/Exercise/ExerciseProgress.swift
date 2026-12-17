@@ -399,7 +399,7 @@ struct ExerciseProgressScreen: View {
         .listStyle(.insetGrouped)
         .navigationTitle("Progressi")
         .navigationBarTitleDisplayMode(.large)
-        .sheet(item: $sessionEditor) { WeightSessionEditor(context: $0, model: model) }
+        .sheet(item: $sessionEditor) { WeightSessionEditor(context: $0, model: model, actions: actions, singleKey: exerciseKey) }
         .sheet(item: $editingSingle) { log in
             WeightEntrySheet(mode: .edit(log), weightInput: $editInput, isSaving: isSaving, errorMessage: editError,
                              onConfirm: { saveSingle(log) }, onCancel: { editingSingle = nil }, lastWeight: nil)

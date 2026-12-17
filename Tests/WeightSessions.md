@@ -20,7 +20,8 @@ The shared additive format is `users/{code}/weightSessions/{canonicalExerciseKey
 - Use the existing cross-platform canonical exercise-name key, independent of legacy `exerciseData` aliases. Never move or rewrite legacy keys.
 - `exerciseData/.../weightLogs` and notes remain unchanged. Released clients keep their single-weight behavior and do not show multi-series sessions. Old iOS cleanup of an `exerciseData` node cannot delete sessions.
 - Updated clients merge both histories by date. Existing weights remain single weights, without invented reps. Charts contain only single weights; series comparisons and reuse require the same ordered reps.
-- Auto-fill only plain prescriptions such as `12-10-8-6` and `4x10`. Composite/superset instructions require manual series entry.
+- New entries open in “Peso singolo”. “Pesi per serie” fills reps from `12-10-8-6`, `4x10` or `8/8/8/8`. Each position has its own kg field. Supersets use the corresponding prescription when the parts separated by `+` match the names.
+- Completion belongs to one local workout. Start it on the day screen, toggle sets or the whole exercise, reopen the same day to resume and confirm ending or replacing it to clear checks. Saving weights leaves checks unchanged. Test with Live Activities enabled and disabled, including while a rest timer runs.
 - No backend rules, Auth, Storage or admin changes are needed. Compatibility tests use the recorded rules in a local emulator; no production migration or deployment is performed.
 
 Run `python3 Tests/run_weight_session_tests.py`, `python3 Tests/run_s05_tests.py` and `python3 Tests/run_note_tests.py` for model, write-boundary and legacy regressions. Build the iOS target for SwiftUI verification. These tests do not replace on-device UI QA.

@@ -58,7 +58,7 @@ struct WorkoutWeightSession: Identifiable, Equatable {
 /// Only unambiguous prescriptions; free-form trainer instructions remain unchanged.
 func workoutRepetitions(from prescription: String) -> [Int] {
     let text = prescription.lowercased().replacingOccurrences(of: " ", with: "")
-        .replacingOccurrences(of: "×", with: "x").replacingOccurrences(of: "–", with: "-")
+        .replacingOccurrences(of: "×", with: "x").replacingOccurrences(of: "–", with: "-").replacingOccurrences(of: "/", with: "-")
     if text.range(of: "^[0-9]+(-[0-9]+)+$", options: .regularExpression) != nil {
         let reps = text.split(separator: "-").compactMap { Int($0) }
         return reps.count == text.split(separator: "-").count && (2...20).contains(reps.count)
@@ -203,4 +203,33 @@ class Esercizio: Identifiable, Codable {
         """
     }
 
+}
+
+enum WeightMode: Hashable {
+    case single, sets
+    init(editingSets: Bool) { self = editingSets ? .sets : .single }
+}
+
+struct ActiveWorkout: Codable {
+    var scope: String
+    var name: String
+    var exercises: [[String]]
+    var id = UUID()
+    var checked: Set<String> = []
+
+    static func checks(_ key: String, _ prescription: String) -> [String] {
+        let reps = workoutRepetitions(from: prescription)
+        return reps.isEmpty ? [key] : reps.indices.map { "\(key)/\($0)" }
+    }
+
+    func complete(_ keys: [String]) -> Bool {
+        !keys.isEmpty && checked.isSuperset(of: keys)
+    }
+
+    var completed: Int { exercises.filter(complete).count }
+
+    mutating func toggle(_ keys: [String]) {
+        if complete(keys) { checked.subtract(keys) }
+        else { checked.formUnion(keys) }
+    }
 }
