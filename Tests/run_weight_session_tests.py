@@ -8,4 +8,6 @@ sources += [(root / "SportiliApp/Model" / name).read_text().replace("import Fire
             for name in ["Esercizio.swift", "ExerciseDetailViewModel.swift"]]
 sources.append((root / "Tests/CurrentWorkoutTests.swift").read_text())
 sources.append((root / "Tests/WeightSessionTests.swift").read_text())
+sources.append((root / "PhoneFeatures/Progress/ProgressOverview.swift").read_text())
+sources.append((root / "Tests/ProgressOverviewTests.swift").read_text())
 raise SystemExit(subprocess.run(["xcrun", "swift", "-"], input="\n".join(sources), text=True).returncode)

@@ -255,6 +255,12 @@ final class CurrentWorkoutStore: ObservableObject {
         save(current)
     }
 
+    /// Ends the current session (kept in the local history if something was ticked) and starts `next`.
+    func finish(next: ActiveWorkout? = nil) {
+        if let entry = value?.historyEntry() { WorkoutHistoryModel.shared.append(entry) }
+        save(next)
+    }
+
     func save(_ workout: ActiveWorkout?) {
         let starting = workout != nil && value?.id != workout?.id
         value = workout

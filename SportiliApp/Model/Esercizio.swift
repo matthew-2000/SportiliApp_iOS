@@ -216,6 +216,8 @@ struct ActiveWorkout: Codable {
     var exercises: [[String]]
     var id = UUID()
     var checked: Set<String> = []
+    /// Optional: sessions saved by older builds have no start time.
+    var startedAt: Date? = Date()
 
     static func checks(_ key: String, _ prescription: String) -> [String] {
         let reps = workoutRepetitions(from: prescription)

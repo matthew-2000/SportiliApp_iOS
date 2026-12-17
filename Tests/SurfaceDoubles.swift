@@ -11,3 +11,7 @@ final class CurrentWorkoutStore {
     var value: ActiveWorkout?
     func save(_ workout: ActiveWorkout?) { value = workout }
 }
+enum ExerciseNameCache {
+    static func remember(_ names: [String]) {}
+    static func parts(of name: String) -> [String] { [name] }
+}

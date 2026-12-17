@@ -139,13 +139,17 @@ struct DayView: View {
         .confirmationDialog(active == nil ? "Sostituire l’allenamento in corso?" : "Terminare l’allenamento?",
                             isPresented: $confirming, titleVisibility: .visible) {
             Button(active == nil ? "Inizia questo allenamento" : "Termina allenamento", role: .destructive) {
-                withAnimation { if active == nil { start(exercises) } else { workouts.save(nil) } }
+                withAnimation {
+                    workouts.finish(next: active == nil ? ActiveWorkout(scope: scope, name: day.name, exercises: exercises) : nil)
+                }
             }
             Button("Annulla", role: .cancel) {}
         } message: {
             Text(active == nil
                  ? "L’allenamento in corso (\(workouts.value?.name ?? "")) verrà chiuso. I pesi salvati restano nello storico."
-                 : "Le spunte verranno azzerate. I pesi salvati restano nello storico.")
+                 : active?.checked.isEmpty == true
+                    ? "Non hai spuntato nessuna serie: l’allenamento non verrà salvato."
+                    : "Lo ritrovi nello storico della tab Progressi. I pesi salvati restano dove sono.")
         }
         .onAppear {
             WorkoutSurface.save(id: day.id, name: day.name, count: day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count },

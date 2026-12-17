@@ -75,6 +75,10 @@ final class SchedaViewModel: ObservableObject {
                 switch result {
                 case .success(let scheda):
                     self.scheda = scheda
+                    if let scheda {
+                        ExerciseNameCache.remember(scheda.giorni.flatMap(\.gruppiMuscolari).flatMap(\.esercizi)
+                            .flatMap { ExerciseNameCache.parts(of: $0.name) })
+                    }
                     if let active = CurrentWorkoutStore.shared.value {
                         let stillPresent = scheda.map { plan in
                             plan.giorni.contains { "\(code)/\(plan.dataInizio.timeIntervalSince1970)/\($0.id)" == active.scope }

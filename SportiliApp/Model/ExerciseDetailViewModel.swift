@@ -50,11 +50,13 @@ final class ExerciseDetailViewModel: ObservableObject {
     init(
         userCode: String,
         autoObserve: Bool = true,
-        initialData: [String: UserExerciseData] = [:]
+        initialData: [String: UserExerciseData] = [:],
+        initialSessions: [String: [WorkoutWeightSession]] = [:]
     ) {
         self.userCode = userCode
         self.autoObserve = autoObserve
         self.exerciseData = initialData
+        self.weightSessions = initialSessions
 
         if autoObserve, !userCode.isEmpty {
             startObservingExerciseData()
@@ -102,6 +104,9 @@ final class ExerciseDetailViewModel: ObservableObject {
         }
         return String(format: "%016llx", hash)
     }
+
+    /// False until both Firebase listeners answered once; fixtures are loaded from the start.
+    var isLoaded: Bool { !autoObserve || userCode.isEmpty || (hasLoadedExerciseData && hasLoadedWeightSessions) }
 
     func data(for key: String) -> UserExerciseData? {
         exerciseData[key]

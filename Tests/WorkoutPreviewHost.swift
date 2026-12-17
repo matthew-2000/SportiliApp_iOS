@@ -8,6 +8,8 @@ struct WorkoutPreviewHost: App {
             .map { String($0.dropFirst("--scenario=".count)) } ?? "01-day"
         UserDefaults.standard.set("preview", forKey: "code")
         UserDefaults.standard.removeObject(forKey: "activeWorkout.v1")
+        UserDefaults.standard.removeObject(forKey: ExerciseNameCache.key)
+        ExerciseNameCache.remember(["Panca piana", "Spinte con manubri", "Croci ai cavi", "Lat machine"])
     }
 
     var body: some Scene {
@@ -32,6 +34,14 @@ private struct WorkoutPreviewRoot: View {
     ])
 
     var body: some View {
+        if scenario.hasPrefix("1") {
+            ProgressPreviewTabs(empty: scenario.contains("empty"), all: scenario.contains("all"))
+        } else {
+            workoutScreens
+        }
+    }
+
+    private var workoutScreens: some View {
         NavigationStack {
             if scenario == "06-activity-content" {
                 VStack(spacing: 16) {
@@ -71,6 +81,69 @@ private struct WorkoutPreviewRoot: View {
         .sheet(item: $editor) { context in
             WeightSessionEditor(context: context, model: model, lastWeight: 45,
                                 actions: ExerciseDetailActions(model: model), singleKey: "preview")
+        }
+    }
+}
+
+/// Progressi tab with weights and history relative to today, inside a copy of the app's tab bar.
+private struct ProgressPreviewTabs: View {
+    let empty: Bool
+    let all: Bool
+    @StateObject private var model: ExerciseDetailViewModel
+
+    init(empty: Bool, all: Bool) {
+        self.empty = empty
+        self.all = all
+        let day = 86_400.0
+        let now = Date()
+        func ms(_ daysAgo: Double) -> Double { ((now.timeIntervalSince1970 - daysAgo * day) * 1000).rounded(.down) }
+        func session(_ id: String, _ daysAgo: Double, _ weights: [Double], reps: Int = 8) -> WorkoutWeightSession {
+            WorkoutWeightSession(id: id, timestamp: ms(daysAgo), sets: weights.map { WorkoutWeightSet(reps: reps, weight: $0) })
+        }
+        let sessions: [String: [WorkoutWeightSession]] = empty ? [:] : [
+            "panca_piana": [session("p1", 52, [40, 40, 42.5, 42.5]), session("p2", 38, [42.5, 42.5, 45, 45]),
+                            session("p3", 24, [45, 45, 45, 47.5]), session("p4", 17, [45, 47.5, 47.5, 47.5]),
+                            session("p5", 10, [47.5, 47.5, 50, 50]), session("p6", 3, [50, 50, 52.5, 52.5])],
+            "croci_ai_cavi": [session("c1", 20, [12.5, 12.5, 12.5], reps: 12), session("c2", 6, [12.5, 15, 15], reps: 12)]
+        ]
+        func logs(_ values: [(Double, Double)]) -> UserExerciseData {
+            UserExerciseData(weightLogs: Dictionary(uniqueKeysWithValues: values.enumerated().map { index, value in
+                ("l\(index)", WeightLog(id: "l\(index)", timestamp: ms(value.0), weight: value.1))
+            }))
+        }
+        let singles: [String: UserExerciseData] = empty ? [:] : [
+            "spinte_con_manubri": logs([(45, 18), (31, 20), (17, 20), (1, 22)]),
+            "lat_machine": logs([(40, 50), (12, 47.5)])
+        ]
+        _model = StateObject(wrappedValue: ExerciseDetailViewModel(userCode: "preview", autoObserve: false,
+                                                                   initialData: singles, initialSessions: sessions))
+        func entry(_ daysAgo: Double, _ name: String, _ done: Int, _ total: Int, _ sets: Int, minutes: Double) -> WorkoutHistoryEntry {
+            let end = now.addingTimeInterval(-daysAgo * day)
+            return WorkoutHistoryEntry(id: UUID(), owner: "preview", dayName: name, startedAt: end.addingTimeInterval(-minutes * 60),
+                                       endedAt: end, exercisesDone: done, exercisesTotal: total, setsDone: sets)
+        }
+        let history = empty ? [] : [
+            entry(1, "Giorno B · Schiena", 5, 5, 17, minutes: 58), entry(3, "Giorno A · Petto", 3, 3, 10, minutes: 47),
+            entry(6, "Giorno B · Schiena", 4, 5, 13, minutes: 52), entry(8, "Giorno A · Petto", 3, 3, 10, minutes: 44),
+            entry(13, "Giorno B · Schiena", 5, 5, 17, minutes: 61), entry(15, "Giorno A · Petto", 2, 3, 7, minutes: 35),
+            entry(22, "Giorno A · Petto", 3, 3, 10, minutes: 49)
+        ]
+        WorkoutHistoryModel.shared.replaceAll(history)
+    }
+
+    var body: some View {
+        TabView(selection: .constant(1)) {
+            Color.clear.tag(0).tabItem { Label("Scheda", systemImage: "dumbbell.fill") }
+            NavigationStack {
+                if all {
+                    WorkoutHistoryScreen(entries: WorkoutHistoryModel.shared.entries, calendar: ProgressCalendar.standard)
+                } else {
+                    ProgressTab(model: model)
+                }
+            }
+            .tag(1).tabItem { Label("Progressi", systemImage: "chart.line.uptrend.xyaxis") }
+            Color.clear.tag(2).tabItem { Label("Avvisi", systemImage: "bell.fill") }
+            Color.clear.tag(3).tabItem { Label("Impostazioni", systemImage: "gearshape.fill") }
         }
     }
 }

@@ -16,8 +16,14 @@ struct ContentView: View {
     @StateObject private var alerts = AlertsViewModel()
     @State private var seenAlertIDs = AlertsSeenStore.seenIDs()
     private let previewWorkout: Scheda?
+    private let previewProgress: ExerciseDetailViewModel?
 
-    init(previewWorkout: Scheda? = nil) { self.previewWorkout = previewWorkout }
+    init(previewWorkout: Scheda? = nil, previewProgress: ExerciseDetailViewModel? = nil) {
+        self.previewWorkout = previewWorkout
+        // QA hosts never touch Firebase: give the Progressi tab an empty local model.
+        self.previewProgress = previewProgress
+            ?? (previewWorkout == nil ? nil : ExerciseDetailViewModel(userCode: "preview", autoObserve: false))
+    }
 
     private var unreadAlerts: Int {
         AlertsSeenStore.unreadCount(alerts.alerts.map(\.id), seen: seenAlertIDs)
@@ -38,6 +44,17 @@ struct ContentView: View {
                 .tabItem {
                     Image(systemName: "dumbbell.fill")
                     Text("Scheda")
+                        .montserrat(size: 12)
+                }
+
+            NavigationStack {
+                ProgressTab(model: previewProgress)
+            }
+                .safeAreaInset(edge: .bottom, spacing: 0) { recoveryBar }
+                .tag(3)
+                .tabItem {
+                    Image(systemName: "chart.line.uptrend.xyaxis")
+                    Text("Progressi")
                         .montserrat(size: 12)
                 }
 
