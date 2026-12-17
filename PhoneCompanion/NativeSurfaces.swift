@@ -280,7 +280,7 @@ final class CurrentWorkoutStore: ObservableObject {
             }
             guard let workout, value?.id == workout.id, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             let state = TrainingAttributes.ContentState(completed: workout.completed, total: workout.exercises.count,
-                sets: workout.exercises.flatMap { $0 }.filter { $0.split(separator: "/").count == 3 && workout.checked.contains($0) }.count)
+                sets: workout.completedSets)
             let content = ActivityContent(state: state, staleDate: nil)
             if let activity = activities.first(where: { $0.attributes.id == workout.id }) {
                 await activity.update(content)

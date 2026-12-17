@@ -13,6 +13,7 @@ struct DayView: View {
     var autoLoadImages: Bool = true
     @ObservedObject private var workouts = CurrentWorkoutStore.shared
     @State private var confirming = false
+    @State private var opened: OpenedExercise?
     private let scope: String
     @StateObject private var progressModel: ExerciseDetailViewModel
 
@@ -40,25 +41,8 @@ struct DayView: View {
 
         ScrollViewReader { proxy in
             List {
-                Button(active == nil ? "Avvia allenamento" : "Termina allenamento") {
-                    if workouts.value != nil { confirming = true }
-                    else { workouts.save(ActiveWorkout(scope: scope, name: day.name, exercises: exercises)) }
-                }
-                .buttonStyle(SportiliPrimaryButtonStyle())
-                .disabled(exercises.isEmpty || scope.hasPrefix("/"))
-                .confirmationDialog(active == nil ? "Sostituire l’allenamento in corso?" : "Terminare l’allenamento?",
-                                    isPresented: $confirming, titleVisibility: .visible) {
-                    Button(active == nil ? "Sostituisci" : "Termina", role: .destructive) {
-                        workouts.save(active == nil ? ActiveWorkout(scope: scope, name: day.name, exercises: exercises) : nil)
-                    }
-                    Button("Annulla", role: .cancel) {}
-                } message: {
-                    Text("Le spunte verranno azzerate. I pesi salvati restano nello storico.")
-                }
                 DayProgressHeader(
                     summary: daySummary,
-                    done: doneCount,
-                    total: exercises.count,
                     groups: day.gruppiMuscolari.map { ($0.id, $0.nome) },
                     onJump: { id in withAnimation { proxy.scrollTo(id, anchor: .top) } }
                 )
@@ -66,51 +50,62 @@ struct DayView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
 
+                if active == nil {
+                    WorkoutStartCard(
+                        exercises: exercises.count,
+                        otherWorkout: workouts.value?.name,
+                        onStart: {
+                            if workouts.value != nil { confirming = true }
+                            else { withAnimation { start(exercises) } }
+                        }
+                    )
+                    .disabled(exercises.isEmpty || scope.hasPrefix("/"))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                }
+
                 ForEach(day.gruppiMuscolari, id: \.id) { gruppo in
                     Section(header: GruppoRow(gruppo: gruppo).id(gruppo.id)) {
                         ForEach(gruppo.esercizi, id: \.id) { esercizio in
                             let key = "\(gruppo.id)/\(esercizio.id)"
                             let checks = ActiveWorkout.checks(key, esercizio.serie)
                             let done = active?.complete(checks) == true
-                            NavigationLink(
-                                destination: EsercizioView(
-                                    giornoId: day.id,
-                                    gruppoId: gruppo.id,
-                                    esercizioId: esercizio.id,
-                                    esercizio: esercizio,
-                                    viewModel: progressModel,
-                                    imageLoader: imageLoaderFactory(),
-                                    autoLoadImage: autoLoadImages
-                                )
-                            ) {
-                                EsercizioRow(esercizio: esercizio, imageLoaderFactory: imageLoaderFactory, autoLoadImages: autoLoadImages)
-                                    .padding(10)
-                                    .background(SportiliPalette.surface)
-                                    .clipShape(RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: SportiliShape.container, style: .continuous)
-                                            .stroke(done ? SportiliPalette.onSuccessContainer.opacity(0.5) : SportiliPalette.surfaceMuted,
-                                                    lineWidth: done ? 1.5 : 1)
-                                    )
-                                    .overlay(alignment: .topTrailing) {
-                                        if done {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.system(size: 20))
-                                                .foregroundStyle(SportiliPalette.onSuccessContainer)
-                                                .padding(8)
-                                                .accessibilityLabel("Esercizio completato")
-                                        }
-                                    }
+                            // A button, not a NavigationLink: the List chevron would sit outside the card
+                            // and break the alignment with the set tracker below it.
+                            Button { opened = OpenedExercise(groupID: gruppo.id, exercise: esercizio) } label: {
+                                HStack(spacing: SportiliSpacing.compact) {
+                                    EsercizioRow(esercizio: esercizio, imageLoaderFactory: imageLoaderFactory, autoLoadImages: autoLoadImages)
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(SportiliPalette.onSurfaceMuted.opacity(0.6))
+                                        .accessibilityHidden(true)
+                                }
+                                .padding(10)
+                                .background(SportiliPalette.surface)
+                                .clipShape(CardPart(edges: active == nil ? .whole : .top))
+                                .overlay(CardPart(edges: active == nil ? .whole : .top, closed: false)
+                                    .stroke(done ? SportiliPalette.onSuccessContainer.opacity(0.5) : SportiliPalette.surfaceMuted,
+                                            lineWidth: done ? 1.5 : 1))
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Apre il dettaglio dell’esercizio")
                             .accessibilityIdentifier("exercise-\(day.id)-\(gruppo.id)-\(esercizio.id)")
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: active == nil ? 5 : 0, trailing: 16))
                             if let active {
                                 WorkoutChecks(workout: active, name: esercizio.name, checks: checks,
-                                              hasSets: checks != [key]) { keys in
-                                    workouts.toggle(keys, session: active.id, exercises: exercises)
+                                              reps: workoutRepetitions(from: esercizio.serie), hasSets: checks != [key],
+                                              done: done) { keys in
+                                    withAnimation(.easeOut(duration: 0.15)) {
+                                        workouts.toggle(keys, session: active.id, exercises: exercises)
+                                    }
                                 }
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 5, trailing: 16))
                             }
                         }
                     }
@@ -121,12 +116,47 @@ struct DayView: View {
             .background(SportiliPalette.background)
         }
         .background(SportiliPalette.background)
+        .navigationDestination(isPresented: Binding(get: { opened != nil }, set: { if !$0 { opened = nil } })) {
+            if let opened {
+                EsercizioView(
+                    giornoId: day.id,
+                    gruppoId: opened.groupID,
+                    esercizioId: opened.exercise.id,
+                    esercizio: opened.exercise,
+                    viewModel: progressModel,
+                    imageLoader: imageLoaderFactory(),
+                    autoLoadImage: autoLoadImages
+                )
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let active {
+                ActiveWorkoutBar(done: doneCount, total: exercises.count, sets: active.completedSets) {
+                    confirming = true
+                }
+            }
+        }
+        .confirmationDialog(active == nil ? "Sostituire l’allenamento in corso?" : "Terminare l’allenamento?",
+                            isPresented: $confirming, titleVisibility: .visible) {
+            Button(active == nil ? "Inizia questo allenamento" : "Termina allenamento", role: .destructive) {
+                withAnimation { if active == nil { start(exercises) } else { workouts.save(nil) } }
+            }
+            Button("Annulla", role: .cancel) {}
+        } message: {
+            Text(active == nil
+                 ? "L’allenamento in corso (\(workouts.value?.name ?? "")) verrà chiuso. I pesi salvati restano nello storico."
+                 : "Le spunte verranno azzerate. I pesi salvati restano nello storico.")
+        }
         .onAppear {
             WorkoutSurface.save(id: day.id, name: day.name, count: day.gruppiMuscolari.reduce(0) { $0 + $1.esercizi.count },
                                groups: day.gruppiMuscolari.map(\.nome).joined(separator: ", "))
         }
         .navigationTitle(Text("\(day.name)"))
         .navigationBarTitleDisplayMode(.large)
+    }
+
+    private func start(_ exercises: [[String]]) {
+        workouts.save(ActiveWorkout(scope: scope, name: day.name, exercises: exercises))
     }
 
     private var daySummary: String {
@@ -150,42 +180,240 @@ func isExerciseLoggedToday(
     }
 }
 
+// MARK: - Allenamento in corso
+
+private struct OpenedExercise {
+    let groupID: String
+    let exercise: Esercizio
+}
+
+/// One card drawn as two list rows: the exercise on top, the set tracker below.
+struct CardPart: Shape {
+    enum Edges { case whole, top, bottom }
+    var edges: Edges
+    /// false leaves the shared edge open, so the outline of the two halves reads as one card.
+    var closed = true
+    var radius: CGFloat = SportiliShape.container
+
+    func path(in rect: CGRect) -> Path {
+        let top = edges != .bottom ? radius : 0
+        let bottom = edges != .top ? radius : 0
+        var path = Path()
+        switch (edges, closed) {
+        case (.top, false):
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + top))
+            path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.minX + top, y: rect.minY), radius: top)
+            path.addLine(to: CGPoint(x: rect.maxX - top, y: rect.minY))
+            path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY + top), radius: top)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        case (.bottom, false):
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - bottom))
+            path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX + bottom, y: rect.maxY), radius: bottom)
+            path.addLine(to: CGPoint(x: rect.maxX - bottom, y: rect.maxY))
+            path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY - bottom), radius: bottom)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        default:
+            path.move(to: CGPoint(x: rect.minX + top, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX - top, y: rect.minY))
+            path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY + top), radius: top)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - bottom))
+            path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.maxX - bottom, y: rect.maxY), radius: bottom)
+            path.addLine(to: CGPoint(x: rect.minX + bottom, y: rect.maxY))
+            path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY - bottom), radius: bottom)
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + top))
+            path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.minX + top, y: rect.minY), radius: top)
+            path.closeSubpath()
+        }
+        return path
+    }
+}
+
+/// Dark card like the Home "next workout" one: starts the session for this day.
+private struct WorkoutStartCard: View {
+    let exercises: Int
+    /// Name of a session already running on another day, if any.
+    let otherWorkout: String?
+    let onStart: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Pronto ad allenarti?")
+                    .font(SportiliTypography.titleLarge)
+                    .foregroundStyle(SportiliPalette.onHeroSurface)
+                Text(otherWorkout.map { "Hai già un allenamento in corso: \($0)." }
+                     ?? "Avvia l’allenamento e spunta le serie man mano che le completi.")
+                    .font(SportiliTypography.bodySmall)
+                    .foregroundStyle(SportiliPalette.onHeroMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button(action: onStart) {
+                HStack(spacing: SportiliSpacing.small) {
+                    Image(systemName: "play.fill").accessibilityHidden(true)
+                    Text(otherWorkout == nil ? "Inizia allenamento" : "Inizia questo allenamento")
+                        .font(SportiliTypography.title)
+                }
+                .foregroundStyle(SportiliPalette.onBrandAccent)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(SportiliPalette.brandAccent.opacity(isEnabled ? 1 : 0.45), in: Capsule())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityHint("\(exercises) esercizi da completare")
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SportiliPalette.heroSurface, in: RoundedRectangle(cornerRadius: SportiliShape.sheet, style: .continuous))
+    }
+}
+
+/// Fixed bar while the session runs, like the action bar of the exercise screen.
+private struct ActiveWorkoutBar: View {
+    let done: Int
+    let total: Int
+    let sets: Int
+    let onEnd: () -> Void
+
+    private var finished: Bool { total > 0 && done == total }
+
+    var body: some View {
+        HStack(spacing: SportiliSpacing.small) {
+            ZStack {
+                Circle().stroke(SportiliPalette.surfaceMuted, lineWidth: 5)
+                Circle()
+                    .trim(from: 0, to: total == 0 ? 0 : CGFloat(done) / CGFloat(total))
+                    .stroke(finished ? SportiliPalette.onSuccessContainer : SportiliPalette.brandAccent,
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                if finished {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(SportiliPalette.onSuccessContainer)
+                } else {
+                    Text("\(done)/\(total)")
+                        .font(SportiliTypography.labelSmall.monospacedDigit())
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .frame(width: 48, height: 48)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(finished ? "Allenamento completato" : "Allenamento in corso")
+                    .font(SportiliTypography.label)
+                Text("\(done) di \(total) esercizi · \(sets == 1 ? "1 serie" : "\(sets) serie")")
+                    .font(SportiliTypography.metadata)
+                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
+            }
+            .accessibilityElement(children: .combine)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(finished ? "Concludi" : "Termina", action: onEnd)
+                .font(SportiliTypography.label)
+                .foregroundStyle(finished ? SportiliPalette.onPrimary : SportiliPalette.primary)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(finished ? SportiliPalette.primary : SportiliPalette.surfaceMuted, in: Capsule())
+                .buttonStyle(.plain)
+                .accessibilityHint("Chiude l’allenamento e azzera le spunte")
+        }
+        .padding(.horizontal, SportiliSpacing.standard)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+}
+
+/// Lower half of the exercise card: one round toggle per prescribed set, or one for the whole exercise.
 private struct WorkoutChecks: View {
     let workout: ActiveWorkout
     let name: String
     let checks: [String]
+    let reps: [Int]
     let hasSets: Bool
+    let done: Bool
     let toggle: ([String]) -> Void
 
-    private func check(_ label: String, _ keys: [String]) -> some View {
-        let selected = workout.complete(keys)
-        return Button { toggle(keys) } label: {
-            Label(label, systemImage: selected ? "checkmark.circle.fill" : "circle")
-                .frame(minHeight: 44)
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel("\(name), \(label)")
-        .accessibilityValue(selected ? "Completato" : "Da completare")
-    }
-
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 16) {
-                check("Esercizio", checks)
-                if hasSets {
-                    ForEach(checks.indices, id: \.self) { index in
-                        check("Serie \(index + 1)", [checks[index]])
+        HStack(spacing: SportiliSpacing.small) {
+            if hasSets {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(checks.indices, id: \.self) { index in
+                            setToggle(index)
+                        }
                     }
                 }
+                .frame(height: 44)
+                allToggle
+            } else {
+                Text(done ? "Esercizio completato" : "Segna quando hai finito")
+                    .font(SportiliTypography.bodySmall)
+                    .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                allToggle
             }
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SportiliPalette.surface)
+        .overlay(alignment: .top) {
+            Rectangle().fill(SportiliPalette.surfaceMuted).frame(height: 1).padding(.horizontal, 10)
+        }
+        .clipShape(CardPart(edges: .bottom))
+        .overlay(CardPart(edges: .bottom, closed: false)
+            .stroke(done ? SportiliPalette.onSuccessContainer.opacity(0.5) : SportiliPalette.surfaceMuted,
+                    lineWidth: done ? 1.5 : 1))
+    }
+
+    private func setToggle(_ index: Int) -> some View {
+        let selected = workout.complete([checks[index]])
+        return Button { toggle([checks[index]]) } label: {
+            ZStack {
+                Circle().fill(selected ? SportiliPalette.brandAccent : SportiliPalette.background)
+                Circle().strokeBorder(selected ? Color.clear : SportiliPalette.outline.opacity(0.5), lineWidth: 1.5)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(SportiliPalette.onBrandAccent)
+                } else {
+                    Text(reps.indices.contains(index) ? "\(reps[index])" : "\(index + 1)")
+                        .font(SportiliTypography.label.monospacedDigit())
+                        .foregroundStyle(SportiliPalette.onSurface)
+                }
+            }
+            .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("\(name), serie \(index + 1)" + (reps.indices.contains(index) ? ", \(reps[index]) ripetizioni" : ""))
+        .accessibilityValue(selected ? "Completata" : "Da completare")
+    }
+
+    private var allToggle: some View {
+        Button { toggle(checks) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: done ? "checkmark.circle.fill" : "checkmark.circle")
+                Text(done ? "Fatto" : (hasSets ? "Tutte" : "Fatto"))
+            }
+            .font(SportiliTypography.labelSmall)
+            .foregroundStyle(done ? SportiliPalette.onSuccessContainer : SportiliPalette.primary)
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .background(done ? SportiliPalette.successContainer : SportiliPalette.surfaceMuted, in: Capsule())
+            .frame(height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .accessibilityLabel(hasSets ? "\(name), tutte le serie" : name)
+        .accessibilityValue(done ? "Completato" : "Da completare")
     }
 }
 
 private struct DayProgressHeader: View {
     let summary: String
-    let done: Int
-    let total: Int
     let groups: [(id: String, name: String)]
     let onJump: (String) -> Void
 
@@ -194,15 +422,6 @@ private struct DayProgressHeader: View {
             Text(summary)
                 .font(SportiliTypography.bodySmall)
                 .foregroundStyle(SportiliPalette.onSurfaceMuted)
-            if total > 0 {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(done) di \(total) esercizi completati")
-                        .font(SportiliTypography.label)
-                    ProgressView(value: Double(done), total: Double(total))
-                        .tint(SportiliPalette.brandAccent)
-                }
-                .accessibilityElement(children: .combine)
-            }
             if groups.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {

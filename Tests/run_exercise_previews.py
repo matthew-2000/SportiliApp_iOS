@@ -100,7 +100,8 @@ def main():
                 "saving", "font", "dark",
             )
             if args.workout:
-                scenarios = ("04-sets", "05-pyramid", "06-activity-content", "01-day", "02-progress", "03-single")
+                scenarios = ("04-sets", "05-pyramid", "06-activity-content", "01-day", "02-progress", "03-single",
+                             "07-finished", "08-progress-dark", "09-other-day")
             for scenario in scenarios:
                 subprocess.run(
                     ["xcrun", "simctl", "terminate", args.simulator, bundle_id],

@@ -14,7 +14,7 @@ struct WorkoutPreviewHost: App {
         WindowGroup {
             WorkoutPreviewRoot(scenario: scenario)
                 .sportiliTheme()
-                .preferredColorScheme(.light)
+                .preferredColorScheme(scenario.hasSuffix("-dark") ? .dark : .light)
         }
     }
 }
@@ -34,9 +34,15 @@ private struct WorkoutPreviewRoot: View {
     var body: some View {
         NavigationStack {
             if scenario == "06-activity-content" {
-                TrainingLockContent(name: day.name, state: .init(completed: 1, total: 3, sets: 5))
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
-                    .padding()
+                VStack(spacing: 16) {
+                    TrainingLockContent(name: day.name, state: .init(completed: 1, total: 3, sets: 5))
+                        .background(TrainingSurfaceStyle.hero.opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
+                    TrainingLockContent(name: day.name, state: .init(completed: 3, total: 3, sets: 7))
+                        .background(TrainingSurfaceStyle.hero.opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
+                }
+                .padding()
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(Color.gray.opacity(0.35))
                     .navigationTitle("Live Activity")
             } else {
                 DayView(day: day, detailViewModel: model, imageLoaderFactory: {
@@ -48,11 +54,13 @@ private struct WorkoutPreviewRoot: View {
         }
         .onAppear {
             let exercises = day.gruppiMuscolari[0].esercizi
-            if scenario == "02-progress" {
+            if ["02-progress", "07-finished", "08-progress-dark", "09-other-day"].contains(scenario) {
                 let checks = exercises.map { ActiveWorkout.checks("g/" + $0.id, $0.serie) }
-                var workout = ActiveWorkout(scope: "preview/0.0/a", name: day.name, exercises: checks)
+                var workout = ActiveWorkout(scope: scenario == "09-other-day" ? "preview/0.0/b" : "preview/0.0/a",
+                                            name: scenario == "09-other-day" ? "Giorno B" : day.name, exercises: checks)
                 workout.toggle(checks[0])
                 workout.toggle([checks[1][0]])
+                if scenario == "07-finished" { checks.dropFirst().forEach { workout.checked.formUnion($0) } }
                 CurrentWorkoutStore.shared.save(workout)
             } else if ["03-single", "04-sets", "05-pyramid"].contains(scenario) {
                 let exercise = exercises[scenario == "05-pyramid" ? 1 : 0]

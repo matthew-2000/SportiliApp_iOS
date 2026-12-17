@@ -262,21 +262,53 @@ struct TrainingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TrainingAttributes.self) { context in
             TrainingLockContent(name: context.attributes.name, state: context.state)
-            .widgetURL(context.attributes.url)
+                .activityBackgroundTint(TrainingSurfaceStyle.hero.opacity(0.9))
+                .activitySystemActionForegroundColor(TrainingSurfaceStyle.accent)
+                .widgetURL(context.attributes.url)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { Text(context.attributes.name) }
-                DynamicIslandExpandedRegion(.trailing) { Text("\(context.state.sets) serie") }
-                DynamicIslandExpandedRegion(.bottom) {
-                    Text("\(context.state.completed) di \(context.state.total) esercizi completati")
+                DynamicIslandExpandedRegion(.leading) {
+                    TrainingRing(state: context.state, size: 44)
+                        .padding(.top, 4)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(context.attributes.name)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text("\(context.state.completed) di \(context.state.total) esercizi")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text("\(context.state.sets)")
+                            .font(.system(size: 26, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(SurfacePalette.islandAccent)
+                        Text(context.state.sets == 1 ? "serie" : "serie fatte")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    .padding(.top, 4)
                 }
             } compactLeading: {
                 Image(systemName: "figure.strengthtraining.traditional")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(SurfacePalette.islandAccent)
             } compactTrailing: {
                 Text("\(context.state.completed)/\(context.state.total)")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
             } minimal: {
-                Image(systemName: "figure.strengthtraining.traditional")
+                TrainingRing(state: context.state, size: 20, lineWidth: 3)
             }
+            .keylineTint(SurfacePalette.islandAccent)
             .widgetURL(context.attributes.url)
         }
     }

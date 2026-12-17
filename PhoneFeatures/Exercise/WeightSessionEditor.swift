@@ -87,6 +87,7 @@ struct WeightSessionEditor: View {
         text: Binding<String>,
         keyboard: UIKeyboardType,
         label: String,
+        identifier: String? = nil,
         minus: @escaping () -> Void,
         plus: @escaping () -> Void
     ) -> some View {
@@ -99,13 +100,14 @@ struct WeightSessionEditor: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .accessibilityLabel("Diminuisci \(label.lowercased())")
-            TextField(title, text: text)
+            TextField(keyboard == .decimalPad ? "0" : "–", text: text)
                 .keyboardType(keyboard)
                 .focused($focused, equals: label)
                 .multilineTextAlignment(.center)
                 .font(SportiliTypography.title.monospacedDigit())
                 .frame(width: 72)
                 .accessibilityLabel(label)
+                .accessibilityIdentifier(identifier ?? label)
             Button(action: plus) {
                 Image(systemName: "plus").frame(width: 44, height: 44)
             }
@@ -120,7 +122,15 @@ struct WeightSessionEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(context.name).font(SportiliTypography.headline)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(context.name).font(SportiliTypography.headline)
+                        if !context.reps.isEmpty {
+                            Text("Scheda: \(context.reps.count) serie · \(context.reps.map(String.init).joined(separator: "-")) ripetizioni")
+                                .font(SportiliTypography.bodySmall)
+                                .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                        }
+                    }
+                    .padding(.vertical, 2)
                     if context.session == nil {
                         Picker("Modalità", selection: $mode) {
                             Text("Peso singolo").tag(WeightMode.single)
@@ -128,39 +138,54 @@ struct WeightSessionEditor: View {
                         }
                         .pickerStyle(.segmented)
                         .onChange(of: mode) { _ in focused = nil; error = nil }
-                        if mode == .single ? rows != initialRows : !single.weightInput.isEmpty {
-                            Text("Salvando, la bozza dell’altra modalità verrà scartata.")
-                        }
-                        if mode == .single {
-                            TextField("Peso (kg)", text: $single.weightInput)
-                                .keyboardType(.decimalPad)
-                                .focused($focused, equals: "single")
-                                .accessibilityLabel("Peso in kg")
-                                .accessibilityIdentifier("Peso (kg)")
-                                .onChange(of: single.weightInput) { _ in single.weightError = nil }
-                            if let lastWeight {
-                                Button("Usa ultimo peso: \(editableKg(lastWeight)) kg") { single.weightInput = editableKg(lastWeight) }
-                            }
-                        } else if let previous = lastCompatible {
-                            Button {
-                                for index in rows.indices { rows[index].weight = editableKg(previous.sets[index].weight) }
-                                error = nil
-                            } label: {
-                                Label("Usa gli ultimi pesi", systemImage: "arrow.uturn.backward")
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                .disabled(isSaving)
+
+                if context.session == nil && mode == .single {
+                    Section {
+                        stepperRow(
+                            title: "Peso (kg)",
+                            text: $single.weightInput,
+                            keyboard: .decimalPad,
+                            label: "Peso in kg",
+                            identifier: "Peso (kg)",
+                            minus: { single.weightInput = steppedWeight(single.weightInput, fallback: lastWeight, delta: -WeightStep.kg) },
+                            plus: { single.weightInput = steppedWeight(single.weightInput, fallback: lastWeight, delta: WeightStep.kg) }
+                        )
+                        .onChange(of: single.weightInput) { _ in single.weightError = nil }
+                        if let lastWeight {
+                            Button { single.weightInput = editableKg(lastWeight) } label: {
+                                Label("Usa ultimo peso · \(formatKg(lastWeight)) kg", systemImage: "arrow.uturn.backward")
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }
                             .buttonStyle(.bordered)
                             .tint(SportiliPalette.brandAccent)
-                            Text("Ultima volta con queste ripetizioni: \(EsercizioView.summaryDateFormatter.string(from: previous.date))")
-                                .font(SportiliTypography.bodySmall)
-                                .foregroundStyle(SportiliPalette.onSurfaceMuted)
-                        } else {
-                            Text("Usa − e + per cambiare il peso di 2,5 kg, oppure scrivi il valore.")
-                                .font(SportiliTypography.bodySmall)
-                                .foregroundStyle(SportiliPalette.onSurfaceMuted)
                         }
+                    } footer: {
+                        Text("Un solo peso per l’esercizio, come nello storico. Usa − e + per cambiarlo di 2,5 kg.")
+                            .font(SportiliTypography.bodySmall)
                     }
-                }.disabled(isSaving)
+                    .disabled(isSaving)
+                } else if context.session == nil, let previous = lastCompatible {
+                    Section {
+                        Button {
+                            for index in rows.indices { rows[index].weight = editableKg(previous.sets[index].weight) }
+                            error = nil
+                        } label: {
+                            Label("Usa gli ultimi pesi", systemImage: "arrow.uturn.backward")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(SportiliPalette.brandAccent)
+                    } footer: {
+                        Text("Ultima volta con queste ripetizioni: \(EsercizioView.summaryDateFormatter.string(from: previous.date))")
+                            .font(SportiliTypography.bodySmall)
+                    }
+                    .disabled(isSaving)
+                }
 
                 if mode == .sets {
                     ForEach($rows) { $row in
@@ -204,8 +229,10 @@ struct WeightSessionEditor: View {
                     if rows.count < 20 {
                         Button("Aggiungi serie") { rows.append(WeightSetDraft(reps: "", weight: "")) }.disabled(isSaving)
                     }
-                    Text("Compila tutte le serie prima di salvare. Per i decimali puoi usare la virgola o il punto.")
+                    Text("Compila tutte le serie prima di salvare. Usa − e + per cambiare il peso di 2,5 kg; per i decimali va bene la virgola o il punto.")
                         .font(SportiliTypography.bodySmall)
+                        .foregroundStyle(SportiliPalette.onSurfaceMuted)
+                        .listRowBackground(Color.clear)
                 }
                 if isSaving { ProgressView("Salvataggio pesi…") }
             }
@@ -214,8 +241,16 @@ struct WeightSessionEditor: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if let error = mode == .single ? single.weightError : error {
-                    Text(error).foregroundStyle(SportiliPalette.onCriticalContainer)
-                        .padding().frame(maxWidth: .infinity).background(.bar)
+                    Label(error, systemImage: "exclamationmark.circle.fill")
+                        .font(SportiliTypography.bodySmall)
+                        .foregroundStyle(SportiliPalette.onCriticalContainer)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(SportiliPalette.criticalContainer,
+                                    in: RoundedRectangle(cornerRadius: SportiliShape.control, style: .continuous))
+                        .padding(.horizontal, SportiliSpacing.standard)
+                        .padding(.bottom, 8)
+                        .accessibilityLabel("Errore. \(error)")
                 }
             }
             .navigationTitle(context.session == nil ? "Registra pesi" : "Modifica pesi")

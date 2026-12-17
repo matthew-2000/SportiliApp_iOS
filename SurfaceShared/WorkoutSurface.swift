@@ -16,18 +16,83 @@ struct TrainingAttributes: ActivityAttributes {
     var url: URL?
 }
 
+/// Colours of the app's dark hero card, without linking the app palette into the widget extension.
+enum TrainingSurfaceStyle {
+    static let hero = Color(red: 33 / 255, green: 26 / 255, blue: 21 / 255)
+    static let heroMuted = Color(red: 216 / 255, green: 195 / 255, blue: 179 / 255)
+    static let brand = Color(red: 1, green: 138 / 255, blue: 0)
+    static let onBrand = Color(red: 33 / 255, green: 26 / 255, blue: 21 / 255)
+    static let accent = Color(red: 1, green: 184 / 255, blue: 112 / 255)
+    static let success = Color(red: 184 / 255, green: 241 / 255, blue: 201 / 255)
+}
+
+/// Ring with "completed/total" exercises, shared by the Lock Screen and the Dynamic Island.
+@available(iOS 16.2, *)
+struct TrainingRing: View {
+    let state: TrainingAttributes.ContentState
+    var size: CGFloat = 46
+    var lineWidth: CGFloat = 5
+
+    private var finished: Bool { state.total > 0 && state.completed >= state.total }
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.18), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: state.total == 0 ? 0 : CGFloat(state.completed) / CGFloat(state.total))
+                .stroke(finished ? TrainingSurfaceStyle.success : TrainingSurfaceStyle.brand,
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if finished {
+                Image(systemName: "checkmark")
+                    .font(.system(size: size * 0.34, weight: .bold))
+                    .foregroundStyle(TrainingSurfaceStyle.success)
+            } else if size >= 30 {
+                Text("\(state.completed)/\(state.total)")
+                    .font(.system(size: size * 0.28, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 @available(iOS 16.2, *)
 struct TrainingLockContent: View {
     let name: String
     let state: TrainingAttributes.ContentState
 
+    private var finished: Bool { state.total > 0 && state.completed >= state.total }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(name, systemImage: "figure.strengthtraining.traditional").font(.headline)
-            Text("\(state.completed) di \(state.total) esercizi · \(state.sets) serie completate")
-            ProgressView(value: Double(state.completed), total: Double(max(1, state.total)))
+        HStack(spacing: 14) {
+            TrainingRing(state: state)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(finished ? "Allenamento completato" : "Allenamento in corso")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(TrainingSurfaceStyle.accent)
+                Text(name)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text("\(state.completed) di \(state.total) esercizi · \(state.sets == 1 ? "1 serie" : "\(state.sets) serie")")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(TrainingSurfaceStyle.heroMuted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "figure.strengthtraining.traditional")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(TrainingSurfaceStyle.onBrand)
+                .frame(width: 46, height: 46)
+                .background(TrainingSurfaceStyle.brand, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .accessibilityHidden(true)
         }
-        .padding()
+        .padding(16)
+        .accessibilityElement(children: .combine)
     }
 }
 

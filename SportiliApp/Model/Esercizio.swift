@@ -228,6 +228,11 @@ struct ActiveWorkout: Codable {
 
     var completed: Int { exercises.filter(complete).count }
 
+    /// Ticked sets ("group/exercise/index" keys), as shown in the Live Activity.
+    var completedSets: Int {
+        exercises.flatMap { $0 }.filter { $0.split(separator: "/").count == 3 && checked.contains($0) }.count
+    }
+
     mutating func toggle(_ keys: [String]) {
         if complete(keys) { checked.subtract(keys) }
         else { checked.formUnion(keys) }
