@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--packages", type=Path, help="Existing resolved SourcePackages directory")
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--workout", action="store_true")
+    parser.add_argument("--scenarios", help="Comma-separated subset of the --workout scenarios")
     options.add_argument("--only", choices=(
         "day", "exercise", "fullscreen", "empty", "history", "timer",
         "weight-keyboard", "saving", "font", "dark",
@@ -73,7 +74,16 @@ def main():
         }
         _rows = State(initialValue: inputs)
 """))
-        entry.write_text(before + host + modifier_marker + modifiers)
+        if args.workout:
+            # Widget views compiled into the temporary phone app, for the widget gallery scenarios.
+            widgets = (root / "SportiliWidgets/SportiliWidgets.swift").read_text()
+            widgets = widgets[:widgets.index("@main\nstruct SportiliWidgets: WidgetBundle")]
+            family = "@Environment(\\.widgetFamily) private var family"
+            assert widgets.count(family) == 2, "Review the widget gallery copy"
+            widgets = widgets.replace(family, "var family: WidgetFamily = .systemSmall")
+            widgets += (root / "Tests/WidgetGalleryFactory.swift").read_text()
+            (work / "PhoneFeatures/WidgetGalleryCopy.swift").write_text(widgets)
+        entry.write_text(("import WidgetKit\n" if args.workout else "") + before + host + modifier_marker + modifiers)
 
         command = [
             "xcodebuild", "-project", str(work / "SportiliApp.xcodeproj"),
@@ -102,7 +112,10 @@ def main():
             if args.workout:
                 scenarios = ("04-sets", "05-pyramid", "06-activity-content", "01-day", "02-progress", "03-single",
                              "07-finished", "08-progress-dark", "09-other-day",
-                             "10-progress", "11-progress-dark", "12-progress-empty", "13-progress-all")
+                             "10-progress", "11-progress-dark", "12-progress-empty", "13-progress-all",
+                             "20-widgets", "21-widgets-dark", "22-widgets-lock")
+            if args.workout and args.scenarios:
+                scenarios = tuple(name for name in scenarios if name in args.scenarios.split(","))
             for scenario in scenarios:
                 subprocess.run(
                     ["xcrun", "simctl", "terminate", args.simulator, bundle_id],

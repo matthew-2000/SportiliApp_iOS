@@ -270,6 +270,9 @@ final class CurrentWorkoutStore: ObservableObject {
             UserDefaults.standard.removeObject(forKey: key)
         }
         syncActivity(start: starting)
+        WorkoutSurfaceProgress.save(workout.map {
+            WorkoutSurfaceProgress(dayName: $0.name, done: $0.completed, total: $0.exercises.count, sets: $0.completedSets)
+        })
     }
 
     // Serialize updates and endings, including rapid taps and session replacement.

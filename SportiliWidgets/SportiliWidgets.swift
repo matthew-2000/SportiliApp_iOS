@@ -4,20 +4,32 @@ import WidgetKit
 import ActivityKit
 #endif
 
-struct WorkoutEntry: TimelineEntry { let date: Date; let workout: WorkoutSurface? }
+struct WorkoutEntry: TimelineEntry {
+    let date: Date
+    let workout: WorkoutSurface?
+    var progress: WorkoutSurfaceProgress? = nil
+}
 struct WorkoutProvider: TimelineProvider {
     func placeholder(in context: Context) -> WorkoutEntry { .init(date: Date(), workout: nil) }
-    func getSnapshot(in context: Context, completion: @escaping (WorkoutEntry) -> Void) { completion(.init(date: Date(), workout: WorkoutSurface.current)) }
+    func getSnapshot(in context: Context, completion: @escaping (WorkoutEntry) -> Void) { completion(current) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<WorkoutEntry>) -> Void) {
-        completion(Timeline(entries: [.init(date: Date(), workout: WorkoutSurface.current)], policy: .never))
+        completion(Timeline(entries: [current], policy: .never))
+    }
+    private var current: WorkoutEntry {
+#if os(iOS)
+        .init(date: Date(), workout: WorkoutSurface.current, progress: WorkoutSurfaceProgress.current)
+#else
+        .init(date: Date(), workout: WorkoutSurface.current)
+#endif
     }
 }
 struct WorkoutWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let workout: WorkoutSurface?
+    var progress: WorkoutSurfaceProgress? = nil
     var body: some View {
 #if os(iOS)
-        PhoneWorkoutWidgetView(workout: workout)
+        PhoneWorkoutWidgetView(workout: workout, progress: progress)
             .widgetURL(workout?.url ?? URL(string: "sportiliapp://day"))
 #else
         Group {
@@ -46,7 +58,7 @@ struct WorkoutWidgetView: View {
 struct WorkoutWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "WorkoutWidget", provider: WorkoutProvider()) { entry in
-            WorkoutWidgetView(workout: entry.workout)
+            WorkoutWidgetView(workout: entry.workout, progress: entry.progress)
         }
         .configurationDisplayName("Scheda")
         .description("Il giorno scelto nell’app.")
@@ -69,6 +81,7 @@ private struct SurfacePalette {
     var accentSurface: Color { color(light: 0xF2E5DA, dark: 0x3C3027) }
     var pillBackground: Color { color(light: 0xFFE2B8, dark: 0x593A00) }
     var pillForeground: Color { color(light: 0x633B00, dark: 0xFFDEA5) }
+    var success: Color { color(light: 0x0A5425, dark: 0xB8F1C9) }
     static let islandAccent = Color(red: 1, green: 184 / 255, blue: 112 / 255)
     static let brand = Color(red: 1, green: 138 / 255, blue: 0)
     static let onBrand = Color(red: 33 / 255, green: 26 / 255, blue: 21 / 255)
@@ -90,6 +103,8 @@ private struct PhoneWorkoutWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var scheme
     let workout: WorkoutSurface?
+    /// The workout in progress on iPhone, if any: shown instead of the chosen day.
+    var progress: WorkoutSurfaceProgress? = nil
 
     private var palette: SurfacePalette { SurfacePalette(scheme: scheme) }
     private var exerciseCount: String {
@@ -99,34 +114,56 @@ private struct PhoneWorkoutWidgetView: View {
     private var isAccessory: Bool {
         family == .accessoryCircular || family == .accessoryInline || family == .accessoryRectangular
     }
+    private var title: String { splitDayName(progress?.dayName ?? workout?.name ?? "La tua scheda").title }
 
     var body: some View {
         Group {
             switch family {
             case .accessoryCircular:
-                VStack(spacing: 2) {
-                    Image(systemName: "figure.strengthtraining.traditional")
-                        .font(.system(size: 17, weight: .semibold))
-                    Text(workout.map { "\($0.count) es." } ?? "Scheda")
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                if let progress {
+                    Gauge(value: progress.fraction) {
+                        Image(systemName: "figure.strengthtraining.traditional")
+                    } currentValueLabel: {
+                        Text("\(progress.done)/\(progress.total)").monospacedDigit()
+                    }
+                    .gaugeStyle(.accessoryCircularCapacity)
+                } else {
+                    VStack(spacing: 2) {
+                        Image(systemName: "figure.strengthtraining.traditional")
+                            .font(.system(size: 17, weight: .semibold))
+                        Text(workout.map { "\($0.count) es." } ?? "Scheda")
+                            .font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
             case .accessoryInline:
                 Label {
-                    Text(workout.map { "\($0.name) · \($0.count) es." } ?? "Apri la scheda")
+                    if let progress {
+                        Text("\(title) · \(progress.done)/\(progress.total) esercizi")
+                    } else {
+                        Text(workout.map { "\(splitDayName($0.name).title) · \($0.count) es." } ?? "Apri la scheda")
+                    }
                 } icon: {
                     Image(systemName: "figure.strengthtraining.traditional")
                 }
             case .accessoryRectangular:
-                HStack(spacing: 8) {
-                    Image(systemName: "figure.strengthtraining.traditional")
-                        .font(.title3.weight(.semibold))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(workout?.name ?? "La tua scheda")
-                            .font(.headline)
-                            .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "figure.strengthtraining.traditional")
+                            .font(.caption.weight(.semibold))
+                            .accessibilityHidden(true)
+                        Text(progress == nil ? "Scheda" : (progress!.isFinished ? "Completato" : "In corso"))
+                            .font(.caption.weight(.semibold))
+                    }
+                    Text(title)
+                        .font(.headline)
+                        .lineLimit(1)
+                    if let progress {
+                        ProgressView(value: progress.fraction)
+                            .tint(.primary)
+                            .accessibilityLabel("\(progress.done) di \(progress.total) esercizi")
+                    } else {
                         Text(exerciseCount)
                             .font(.caption)
                             .lineLimit(1)
@@ -134,7 +171,7 @@ private struct PhoneWorkoutWidgetView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             default:
-                homeContent
+                if let progress { progressContent(progress) } else { homeContent }
             }
         }
         // Lock Screen accessories use the system's monochrome/vibrancy treatment.
@@ -151,17 +188,11 @@ private struct PhoneWorkoutWidgetView: View {
                     .foregroundStyle(palette.accent)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                if let week = workout?.week, family != .systemSmall {
-                    Text(week)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(palette.pillForeground)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(palette.pillBackground, in: Capsule())
-                }
+                if let week = workout?.week, family != .systemSmall { weekPill(week) }
             }
 
-            Text(workout?.name ?? "La tua scheda")
-                .font(.system(size: family == .systemSmall ? 20 : 24, weight: .bold))
+            Text(title)
+                .font(.system(size: family == .systemSmall ? 22 : 24, weight: .bold))
                 .foregroundStyle(palette.foreground)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
@@ -170,33 +201,111 @@ private struct PhoneWorkoutWidgetView: View {
             Text(detail)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(palette.secondary)
-                .lineLimit(2)
+                .lineLimit(family == .systemSmall ? 3 : 2)
 
             Spacer(minLength: 0)
 
             if family == .systemSmall {
-                if let week = workout?.week {
-                    Text(week)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(palette.pillForeground)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(palette.pillBackground, in: Capsule())
-                }
+                if let week = workout?.week { weekPill(week) }
             } else {
-                Label(workout == nil ? "Apri l’app" : "Inizia", systemImage: "play.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(SurfacePalette.onBrand)
-                    .frame(maxWidth: .infinity, minHeight: 36)
-                    .background(SurfacePalette.brand, in: Capsule())
-                    .accessibilityHidden(true)
+                actionButton(workout == nil ? "Apri l’app" : "Inizia", systemImage: "play.fill")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    /// Workout in progress: ring with exercises done, sets ticked.
+    private func progressContent(_ progress: WorkoutSurfaceProgress) -> some View {
+        let small = family == .systemSmall
+        return VStack(alignment: .leading, spacing: small ? 8 : 6) {
+            Text(progress.isFinished ? (small ? "Completato" : "Allenamento completato") : (small ? "In corso" : "Allenamento in corso"))
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(progress.isFinished ? palette.success : palette.accent)
+                .lineLimit(1)
+            HStack(alignment: .center, spacing: 12) {
+                ProgressRing(progress: progress, size: small ? 54 : 62, track: palette.accentSurface,
+                             tint: progress.isFinished ? palette.success : SurfacePalette.brand,
+                             label: palette.foreground)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: small ? 17 : 22, weight: .bold))
+                        .foregroundStyle(palette.foreground)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                    if !small {
+                        Text("\(progress.done) di \(progress.total) esercizi")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(palette.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Spacer(minLength: 0)
+            if small {
+                Text("\(progress.done) di \(progress.total) esercizi · \(progress.sets) serie")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(palette.secondary)
+                    .lineLimit(2)
+            } else {
+                actionButton(progress.isFinished ? "Concludi" : "Continua · \(progress.sets) serie fatte",
+                             systemImage: progress.isFinished ? "checkmark" : "play.fill")
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func weekPill(_ week: String) -> some View {
+        Text(week)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(palette.pillForeground)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(palette.pillBackground, in: Capsule())
+    }
+
+    private func actionButton(_ text: String, systemImage: String) -> some View {
+        Label(text, systemImage: systemImage)
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(SurfacePalette.onBrand)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background(SurfacePalette.brand, in: Capsule())
+            .accessibilityHidden(true)
+    }
+
     private var detail: String {
         guard let workout else { return "Scegli un giorno nell’app" }
-        return [workout.groups, exerciseCount].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+        let groups = workout.groups ?? splitDayName(workout.name).detail
+        return [groups, exerciseCount].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    }
+}
+
+private struct ProgressRing: View {
+    let progress: WorkoutSurfaceProgress
+    let size: CGFloat
+    let track: Color
+    let tint: Color
+    let label: Color
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(track, lineWidth: 6)
+            Circle()
+                .trim(from: 0, to: progress.fraction)
+                .stroke(tint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if progress.isFinished {
+                Image(systemName: "checkmark").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(tint)
+            } else {
+                Text("\(progress.done)/\(progress.total)")
+                    .font(.system(size: size * 0.28, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(label)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityLabel("\(progress.done) di \(progress.total) esercizi")
     }
 }
 
@@ -236,14 +345,20 @@ private struct RestLockScreenView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(ended ? "Recupero terminato" : (exerciseName.map { "Recupero · \($0)" } ?? "Recupero"))
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                Text(ended ? "Puoi iniziare la prossima serie" : "Tempo rimanente")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(SurfacePalette.heroMuted)
+                Text(ended ? "Recupero terminato" : "Recupero")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SurfacePalette.islandAccent)
                     .lineLimit(1)
+                Text(exerciseName ?? (ended ? "Pronto per la prossima serie" : "Tempo rimanente"))
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if ended && exerciseName != nil {
+                    Text("Puoi iniziare la prossima serie")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(SurfacePalette.heroMuted)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 8)
             RestCountdown(deadline: deadline, ended: ended, size: 34)

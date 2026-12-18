@@ -36,6 +36,8 @@ private struct WorkoutPreviewRoot: View {
     var body: some View {
         if scenario.hasPrefix("1") {
             ProgressPreviewTabs(empty: scenario.contains("empty"), all: scenario.contains("all"))
+        } else if scenario.hasPrefix("2") {
+            WidgetGalleryPreview(bottom: scenario.contains("lock"))
         } else {
             workoutScreens
         }
@@ -145,5 +147,76 @@ private struct ProgressPreviewTabs: View {
             Color.clear.tag(2).tabItem { Label("Avvisi", systemImage: "bell.fill") }
             Color.clear.tag(3).tabItem { Label("Impostazioni", systemImage: "gearshape.fill") }
         }
+    }
+}
+
+/// Home and Lock Screen widgets plus the Lock Screen Live Activities, at iPhone sizes.
+private struct WidgetGalleryPreview: View {
+    private let workout = WorkoutSurface(dayID: "a", name: "Giorno A · Petto", count: 6, session: "s",
+                                         groups: "Petto, Tricipiti", week: "Sett. 3 di 8")
+    private let progress = WorkoutSurfaceProgress(dayName: "Giorno A · Petto", done: 2, total: 6, sets: 8)
+    private let finished = WorkoutSurfaceProgress(dayName: "Giorno A · Petto", done: 6, total: 6, sets: 22)
+    var bottom = false
+
+    var body: some View {
+        ScrollViewReader { proxy in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                caption("Home · giorno scelto e senza scheda")
+                HStack(spacing: 16) {
+                    home(.systemSmall, workout, width: 170)
+                    home(.systemSmall, nil, width: 170)
+                }
+                home(.systemMedium, workout, width: 356)
+                caption("Home · allenamento in corso")
+                HStack(spacing: 16) {
+                    home(.systemSmall, workout, progress, width: 170)
+                    home(.systemSmall, workout, finished, width: 170)
+                }
+                home(.systemMedium, workout, progress, width: 356)
+                caption("Schermata bloccata · scelto e in corso")
+                HStack(spacing: 12) {
+                    accessory(.accessoryRectangular, width: 172)
+                    accessory(.accessoryCircular, width: 76)
+                    accessory(.accessoryCircular, width: 76, progress: progress)
+                }
+                HStack(spacing: 12) {
+                    accessory(.accessoryRectangular, width: 172, progress: progress)
+                    accessory(.accessoryInline, width: 170, height: 26, progress: progress)
+                }
+                caption("Live Activity")
+                WidgetGallery.rest(deadline: Date().addingTimeInterval(75), ended: false, exercise: "Panca piana")
+                    .background(TrainingSurfaceStyle.hero.opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
+                TrainingLockContent(name: "Giorno A · Petto", state: .init(completed: 2, total: 6, sets: 8))
+                    .background(TrainingSurfaceStyle.hero.opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
+                Color.clear.frame(height: 1).id("gallery-bottom")
+            }
+            .padding(16)
+        }
+        .onAppear { if bottom { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { proxy.scrollTo("gallery-bottom", anchor: .bottom) } } }
+        }
+        .background(LinearGradient(colors: [Color(red: 0.42, green: 0.36, blue: 0.52), Color(red: 0.17, green: 0.2, blue: 0.33)],
+                                   startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+    }
+
+    private func home(_ family: WidgetFamily, _ workout: WorkoutSurface?, _ progress: WorkoutSurfaceProgress? = nil,
+                      width: CGFloat) -> some View {
+        WidgetGallery.home(family, workout, progress)
+            .padding(16)
+            .frame(width: width, height: 170)
+            .background(SportiliPalette.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func accessory(_ family: WidgetFamily, width: CGFloat, height: CGFloat = 76,
+                           progress: WorkoutSurfaceProgress? = nil) -> some View {
+        WidgetGallery.home(family, workout, progress)
+            .foregroundStyle(.white)
+            .tint(.white)
+            .frame(width: width, height: height)
+            .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: family == .accessoryCircular ? 38 : 12))
     }
 }

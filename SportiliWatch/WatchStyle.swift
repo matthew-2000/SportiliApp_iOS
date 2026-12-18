@@ -1,22 +1,25 @@
 import SwiftUI
 
-// Watch uses the same warm accent as iPhone, with native type and scalable controls.
+// Watch uses the same warm palette as iPhone (dark hero surfaces, orange accent), with native type and scalable controls.
 enum WatchStyle {
-    static let accent = Color(red: 1, green: 0.56, blue: 0.14)
-    static let surface = Color(red: 0.12, green: 0.12, blue: 0.13)
-    static let warmSurface = Color(red: 0.20, green: 0.14, blue: 0.09)
+    static let accent = Color(red: 1, green: 0.54, blue: 0)
+    static let success = Color(red: 0.42, green: 0.84, blue: 0.50)
+    static let surface = Color(red: 0.11, green: 0.09, blue: 0.08)
+    static let raised = Color(red: 0.18, green: 0.15, blue: 0.12)
+    static let warmSurface = Color(red: 0.30, green: 0.18, blue: 0.08)
+    static let track = Color.white.opacity(0.12)
     static var card: LinearGradient {
-        LinearGradient(colors: [Color(white: 0.16), surface], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [raised, surface], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
     static var accentCard: LinearGradient {
-        LinearGradient(colors: [warmSurface, surface], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [warmSurface, Color(red: 0.16, green: 0.11, blue: 0.07)], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 
 struct WatchSectionTitle: View {
     let text: String
     var body: some View {
-        Text(text).font(.caption2.weight(.semibold)).foregroundStyle(WatchStyle.accent)
+        Text(text.uppercased()).font(.caption2.weight(.bold)).tracking(0.6).foregroundStyle(WatchStyle.accent)
     }
 }
 
@@ -27,15 +30,57 @@ extension View {
     }
 }
 
+// Ring shared by day badges, exercise progress and the rest timer.
+struct WatchRing: View {
+    let fraction: Double
+    var lineWidth: CGFloat = 4
+    var color: Color = WatchStyle.accent
+    var body: some View {
+        ZStack {
+            Circle().stroke(WatchStyle.track, lineWidth: lineWidth)
+            Circle().trim(from: 0, to: max(0, min(1, fraction)))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+}
+
 struct WatchNumberBadge: View {
     let number: Int
+    var fraction: Double = 0
     var body: some View {
-        Text(number, format: .number.precision(.integerLength(2)))
-            .font(.system(.title3, design: .rounded, weight: .semibold))
-            .foregroundStyle(WatchStyle.accent)
-            .frame(width: 40, height: 40)
-            .background(WatchStyle.accent.opacity(0.12), in: Circle())
-            .accessibilityHidden(true)
+        ZStack {
+            WatchRing(fraction: fraction, lineWidth: 3, color: fraction >= 1 ? WatchStyle.success : WatchStyle.accent)
+            if fraction >= 1 {
+                Image(systemName: "checkmark").font(.system(.body, design: .rounded, weight: .bold)).foregroundStyle(WatchStyle.success)
+            } else {
+                Text(number, format: .number.precision(.integerLength(2)))
+                    .font(.system(.body, design: .rounded, weight: .bold))
+                    .foregroundStyle(WatchStyle.accent)
+            }
+        }
+        .frame(width: 38, height: 38)
+        .accessibilityHidden(true)
+    }
+}
+
+// Primary call to action: filled orange capsule with dark text, like the iPhone buttons.
+struct WatchPrimaryButtonStyle: ButtonStyle {
+    var color: Color = WatchStyle.accent
+    var text: Color = .black
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(text)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(color.opacity(configuration.isPressed ? 0.75 : 1), in: Capsule())
+    }
+}
+
+extension View {
+    // A row that is a full-bleed primary button, without the List card behind it.
+    func watchPrimaryRow() -> some View {
+        listRowBackground(Color.clear).listRowInsets(EdgeInsets())
     }
 }
 

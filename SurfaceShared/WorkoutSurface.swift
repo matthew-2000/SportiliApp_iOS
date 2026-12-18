@@ -148,3 +148,36 @@ struct WorkoutSurface: Codable {
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
+
+/// The workout in progress on iPhone, for the widgets: only names and counts, no user data.
+struct WorkoutSurfaceProgress: Codable, Equatable {
+    var dayName: String
+    var done: Int
+    var total: Int
+    var sets: Int
+
+    var isFinished: Bool { total > 0 && done >= total }
+    var fraction: Double { total > 0 ? min(1, Double(done) / Double(total)) : 0 }
+
+    static var current: WorkoutSurfaceProgress? {
+        guard let data = WorkoutSurface.defaults.data(forKey: "activeWorkout") else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+
+    static func save(_ value: WorkoutSurfaceProgress?) {
+        guard value != current else { return }
+        if let value {
+            WorkoutSurface.defaults.set(try? JSONEncoder().encode(value), forKey: "activeWorkout")
+        } else {
+            WorkoutSurface.defaults.removeObject(forKey: "activeWorkout")
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+}
+
+/// "Giorno A · Petto" → ("Giorno A", "Petto"), so small widgets don't break the name at the dot.
+func splitDayName(_ name: String) -> (title: String, detail: String?) {
+    let parts = name.components(separatedBy: " · ")
+    guard parts.count > 1, let first = parts.first, !first.isEmpty else { return (name, nil) }
+    return (first, parts.dropFirst().joined(separator: " · "))
+}

@@ -18,14 +18,27 @@ struct WatchExerciseView: View {
         ScrollViewReader { proxy in
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(exercise.prescription)
-                            .font(.system(.title2, design: .rounded, weight: .bold))
-                            .foregroundStyle(WatchStyle.accent)
-                        if !exercise.rest.isEmpty {
-                            Label(exercise.rest, systemImage: "timer").font(.caption2).foregroundStyle(.secondary)
+                    let total = store.setCount(exercise)
+                    let done = store.doneSets(exercise)
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(exercise.prescription)
+                                .font(.system(.title2, design: .rounded, weight: .bold))
+                                .foregroundStyle(WatchStyle.accent).minimumScaleFactor(0.6).lineLimit(1)
+                            if !exercise.rest.isEmpty {
+                                Label(exercise.rest, systemImage: "timer").font(.caption2).foregroundStyle(.secondary)
+                            }
                         }
-                    }.padding(.vertical, 4).watchCard(accented: true)
+                        Spacer(minLength: 0)
+                        if total > 0 {
+                            ZStack {
+                                WatchRing(fraction: Double(done) / Double(total), lineWidth: 4,
+                                          color: done == total ? WatchStyle.success : WatchStyle.accent)
+                                Text("\(done)/\(total)").font(.system(.caption2, design: .rounded, weight: .bold)).monospacedDigit()
+                            }.frame(width: 38, height: 38)
+                                .accessibilityElement().accessibilityLabel("\(done) serie su \(total) fatte")
+                        }
+                    }.padding(.vertical, 6).watchCard(accented: true)
                 }
                 Section {
                     Toggle("Pesi per serie", isOn: Binding(get: { !draft.singleMode }, set: { flag in
@@ -33,28 +46,27 @@ struct WatchExerciseView: View {
                             value.singleMode = !flag
                             if flag && value.sets.isEmpty { value.sets = [WatchSet(reps: 10, weight: 20)] }
                         }
-                    })).font(.caption).watchCard()
+                    })).font(.caption).tint(WatchStyle.accent).watchCard()
                     if draft.singleMode {
                         Button { editor = .single } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
                                 Text(draft.single, format: .number.precision(.fractionLength(0...2)))
-                                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                                Text("kg").font(.caption).foregroundStyle(.secondary)
+                                    .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
+                                Text("kg").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                 Spacer(minLength: 0)
-                                Image(systemName: "pencil").font(.caption).foregroundStyle(WatchStyle.accent)
+                                Image(systemName: "pencil").font(.caption.weight(.bold)).foregroundStyle(.black)
+                                    .frame(width: 26, height: 26).background(WatchStyle.accent, in: Circle())
                             }.padding(.vertical, 4)
-                        }.accessibilityLabel("Modifica peso singolo").watchCard(accented: true)
+                        }.accessibilityLabel("Modifica peso singolo").watchCard()
                         if let weight = exercise.lastSingle {
                             Button { change { $0.single = weight } } label: {
                                 Label("Usa ultimo peso", systemImage: "arrow.uturn.backward").font(.caption)
                             }.watchCard()
                         }
-                        ForEach(exercise.repetitions.indices, id: \.self) { index in
-                            Button { store.toggleCompleted(exercise, index: index) } label: {
-                                Label("Serie \(index + 1) · \(exercise.repetitions[index]) rip.",
-                                    systemImage: store.state.sync.completed[exercise.id]?.contains(index) == true ? "checkmark.circle.fill" : "circle")
-                                    .font(.subheadline)
-                            }.tint(store.state.sync.completed[exercise.id]?.contains(index) == true ? .green : WatchStyle.accent).watchCard()
+                        if !exercise.repetitions.isEmpty {
+                            WatchSetChips(repetitions: exercise.repetitions,
+                                completed: store.state.sync.completed[exercise.id] ?? []) { store.toggleCompleted(exercise, index: $0) }
+                                .padding(.vertical, 4).watchCard().id("watch-set-chips")
                         }
                     } else {
                         if !exercise.reusableSets.isEmpty && exercise.reusableSets.map(\.reps) == draft.sets.map(\.reps) {
@@ -86,8 +98,12 @@ struct WatchExerciseView: View {
                     } label: {
                         Label(saved ? WatchRecordingText.title(for: savedItem?.receipt?.status) : "Salva pesi",
                               systemImage: saved ? (savedItem?.receipt?.status == .saved ? "checkmark" : "clock") : "tray.and.arrow.down")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
-                    }.disabled(saved).tint(savedItem?.receipt?.status == .saved ? .green : WatchStyle.accent).watchCard(accented: true)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }.disabled(saved)
+                        .buttonStyle(WatchPrimaryButtonStyle(
+                            color: saved ? (savedItem?.receipt?.status == .saved ? WatchStyle.success : WatchStyle.raised) : WatchStyle.accent,
+                            text: saved && savedItem?.receipt?.status != .saved ? .white : .black))
+                        .watchPrimaryRow()
                     if saved, let item = savedItem, item.receipt?.status != .saved {
                         Text(WatchRecordingText.message(for: item, activeBinding: store.state.sync.snapshot?.binding))
                             .font(.caption2).foregroundStyle(.secondary).watchCard()
@@ -103,10 +119,13 @@ struct WatchExerciseView: View {
                             Text("\(Int(restSeconds)) s").font(.system(.body, design: .rounded, weight: .semibold)).monospacedDigit()
                         }
                     }.watchCard()
-                    Button { store.startRest(seconds: restSeconds) } label: {
-                        Label("Avvia recupero", systemImage: "play.fill").font(.headline)
-                    }.watchCard(accented: true)
-                    RestStatusView().watchCard(accented: true)
+                    if store.state.sync.restDeadline == nil {
+                        Button { store.startRest(seconds: restSeconds) } label: {
+                            Label("Avvia recupero", systemImage: "play.fill")
+                        }.buttonStyle(WatchPrimaryButtonStyle()).watchPrimaryRow()
+                    } else {
+                        RestStatusView().watchCard(accented: true)
+                    }
                 } header: { WatchSectionTitle(text: "Recupero") }
                 if exercise.lastSingle != nil || !exercise.lastSets.isEmpty {
                     Section {
@@ -128,6 +147,9 @@ struct WatchExerciseView: View {
 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("--watch-screen=sets") {
                     DispatchQueue.main.async { proxy.scrollTo("watch-set-0", anchor: .top) }
+                }
+                if ProcessInfo.processInfo.arguments.contains("--watch-screen=single") {
+                    DispatchQueue.main.async { proxy.scrollTo("watch-set-chips", anchor: .center) }
                 }
 #endif
             }
@@ -167,8 +189,11 @@ private struct WatchSetRow: View {
                 HStack {
                     Text("Serie \(index + 1)").font(.caption.weight(.semibold))
                     Spacer(minLength: 0)
-                    Image(systemName: completed ? "checkmark.circle.fill" : "circle")
-                        .font(.title3).foregroundStyle(completed ? .green : .secondary)
+                    ZStack {
+                        Circle().strokeBorder(completed ? Color.clear : WatchStyle.accent.opacity(0.6), lineWidth: 2)
+                            .background(Circle().fill(completed ? WatchStyle.accent : Color.clear))
+                        if completed { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.black) }
+                    }.frame(width: 26, height: 26)
                 }.contentShape(Rectangle()).frame(minHeight: 44)
             }.buttonStyle(.plain)
                 .accessibilityLabel("Serie \(index + 1), \(completed ? "completata" : "da completare")")
@@ -187,8 +212,39 @@ private struct WatchSetRow: View {
                     .foregroundStyle(WatchStyle.accent)
                 Text(unit).font(.caption2).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, minHeight: 46).padding(.vertical, 3)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         }.buttonStyle(.plain)
+    }
+}
+
+// Round set toggles, like the iPhone tracker: each shows its reps and fills orange when done.
+private struct WatchSetChips: View {
+    let repetitions: [Int]
+    let completed: Set<Int>
+    let toggle: (Int) -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Serie fatte").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                ForEach(repetitions.indices, id: \.self) { index in
+                    let done = completed.contains(index)
+                    Button { toggle(index) } label: {
+                        ZStack {
+                            Circle().fill(done ? WatchStyle.accent : Color.white.opacity(0.07))
+                            Circle().strokeBorder(done ? Color.clear : WatchStyle.accent.opacity(0.55), lineWidth: 1.5)
+                            if done {
+                                Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(.black)
+                            } else {
+                                Text(repetitions[index], format: .number)
+                                    .font(.system(.footnote, design: .rounded, weight: .bold)).monospacedDigit()
+                            }
+                        }.frame(width: 36, height: 36)
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel("Serie \(index + 1), \(repetitions[index]) ripetizioni")
+                        .accessibilityValue(done ? "completata" : "da completare")
+                }
+            }
+        }
     }
 }
 
@@ -215,9 +271,11 @@ private struct CrownNumberEditor: View {
     @FocusState private var focused: Bool
     var body: some View {
         VStack(spacing: 8) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(WatchStyle.accent)
+            Text(title.uppercased()).font(.caption2.weight(.bold)).tracking(0.6).foregroundStyle(WatchStyle.accent)
             Text(value, format: .number.precision(.fractionLength(0...2)))
-                .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit().minimumScaleFactor(0.5)
+                .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(WatchStyle.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .focusable().focused($focused)
                 .digitalCrownRotation($value, from: range.lowerBound, through: range.upperBound,
                     by: step, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
@@ -227,14 +285,14 @@ private struct CrownNumberEditor: View {
                 }
             HStack {
                 Button { value = max(range.lowerBound, value - step) } label: {
-                    Image(systemName: "minus").frame(maxWidth: .infinity, minHeight: 28)
-                }.accessibilityLabel("Diminuisci")
+                    Image(systemName: "minus").font(.body.weight(.bold)).frame(maxWidth: .infinity, minHeight: 30)
+                }.tint(WatchStyle.accent).accessibilityLabel("Diminuisci")
                 Button { value = min(range.upperBound, value + step) } label: {
-                    Image(systemName: "plus").frame(maxWidth: .infinity, minHeight: 28)
-                }.accessibilityLabel("Aumenta")
+                    Image(systemName: "plus").font(.body.weight(.bold)).frame(maxWidth: .infinity, minHeight: 30)
+                }.tint(WatchStyle.accent).accessibilityLabel("Aumenta")
             }
             Button("Conferma") { save((value / step).rounded() * step); dismiss() }
-                .buttonStyle(.borderedProminent).tint(WatchStyle.accent).foregroundStyle(.black)
+                .buttonStyle(WatchPrimaryButtonStyle())
         }.padding(.horizontal).onAppear { focused = true }
     }
 }

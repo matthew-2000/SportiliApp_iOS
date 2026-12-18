@@ -33,6 +33,8 @@ struct SportiliWatchApp: App {
 #if DEBUG
         if Self.useFixture && (ProcessInfo.processInfo.arguments.contains("--watch-screen=exercise") || ProcessInfo.processInfo.arguments.contains("--watch-screen=sets")) {
             NavigationStack { WatchExerciseView(exercise: WatchFixtures.snapshot.days[0].exercises[0]) }
+        } else if Self.useFixture && ProcessInfo.processInfo.arguments.contains("--watch-screen=single") {
+            NavigationStack { WatchExerciseView(exercise: WatchFixtures.snapshot.days[0].exercises[1]) }
         } else if Self.useFixture && ProcessInfo.processInfo.arguments.contains("--watch-screen=day") {
             NavigationStack { WatchDayView(day: WatchFixtures.snapshot.days[0]) }
         } else if Self.useFixture && ProcessInfo.processInfo.arguments.contains("--watch-screen=timer") {
@@ -59,17 +61,18 @@ struct WatchHomeView: View {
                     if let snapshot = store.state.sync.snapshot, snapshot.binding != nil {
                         ForEach(Array(snapshot.days.enumerated()), id: \.element.id) { index, day in
                             NavigationLink { WatchDayView(day: day) } label: {
+                                let done = store.doneExercises(day)
                                 HStack(spacing: 10) {
-                                    WatchNumberBadge(number: index + 1)
-                                    VStack(alignment: .leading, spacing: 4) {
+                                    WatchNumberBadge(number: index + 1,
+                                        fraction: day.exercises.isEmpty ? 0 : Double(done) / Double(day.exercises.count))
+                                    VStack(alignment: .leading, spacing: 3) {
                                         Text(day.name.lowercased().hasPrefix("giorno") ? day.name : "Giorno " + day.name)
-                                            .font(.headline)
-                                        Text("\(day.exercises.count) esercizi")
-                                            .font(.caption2).foregroundStyle(.secondary)
+                                            .font(.headline).lineLimit(2)
+                                        Text(done > 0 ? "\(done) di \(day.exercises.count) fatti" : "\(day.exercises.count) esercizi")
+                                            .font(.caption2).foregroundStyle(done > 0 ? WatchStyle.accent : .secondary)
                                     }
                                     Spacer(minLength: 0)
-                                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(WatchStyle.accent)
-                                }.padding(.vertical, 5)
+                                }.padding(.vertical, 6)
                             }.watchCard(accented: index == 0)
                         }
                         if snapshot.days.isEmpty { emptyWorkout("Nessuna scheda", message: "Apri SportiliApp su iPhone. Se manca anche lì, contatta il trainer.") }
@@ -86,7 +89,11 @@ struct WatchHomeView: View {
                             Label("Pesi registrati", systemImage: "tray.full")
                             Spacer(minLength: 0)
                             let pending = store.state.sync.queue.filter(\.needsSync).count
-                            if pending > 0 { Text(pending, format: .number).foregroundStyle(WatchStyle.accent).monospacedDigit() }
+                            if pending > 0 {
+                                Text(pending, format: .number).font(.caption2.weight(.bold)).monospacedDigit()
+                                    .foregroundStyle(.black).padding(.horizontal, 7).padding(.vertical, 2)
+                                    .background(WatchStyle.accent, in: Capsule())
+                            }
                         }.font(.subheadline)
                     }.watchCard()
                     Button { confirmReset = true } label: {
@@ -129,34 +136,56 @@ struct WatchDayView: View {
     let day: WatchDay
     @EnvironmentObject private var store: WatchWorkoutStore
     var body: some View {
+        let done = store.doneExercises(day)
         List {
+            Section {
+                HStack(spacing: 12) {
+                    ZStack {
+                        WatchRing(fraction: day.exercises.isEmpty ? 0 : Double(done) / Double(day.exercises.count), lineWidth: 5,
+                                  color: done == day.exercises.count && done > 0 ? WatchStyle.success : WatchStyle.accent)
+                        Text("\(done)/\(day.exercises.count)")
+                            .font(.system(.footnote, design: .rounded, weight: .bold)).monospacedDigit()
+                    }.frame(width: 46, height: 46)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(done == day.exercises.count && done > 0 ? "Giorno completato" : "Esercizi fatti")
+                            .font(.caption.weight(.semibold))
+                        Text("Tocca un esercizio per segnare le serie").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }.padding(.vertical, 6).watchCard(accented: true)
+                    .accessibilityElement(children: .combine)
+            }
             Section {
                 ForEach(Array(day.exercises.enumerated()), id: \.element.id) { index, exercise in
                     NavigationLink { WatchExerciseView(exercise: exercise) } label: {
-                        HStack(alignment: .top, spacing: 10) {
-                            Text(index + 1, format: .number.precision(.integerLength(2)))
-                                .font(.caption.monospacedDigit()).foregroundStyle(WatchStyle.accent).padding(.top, 2)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(exercise.name).font(.headline)
-                                Text(exercise.prescription).font(.caption2).foregroundStyle(.secondary)
+                        let complete = store.isComplete(exercise)
+                        let sets = store.doneSets(exercise)
+                        HStack(alignment: .center, spacing: 10) {
+                            ZStack {
+                                Circle().fill(complete ? WatchStyle.success : WatchStyle.accent.opacity(0.16))
+                                if complete {
+                                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.black)
+                                } else {
+                                    Text(index + 1, format: .number).font(.system(.caption, design: .rounded, weight: .bold))
+                                        .foregroundStyle(WatchStyle.accent)
+                                }
+                            }.frame(width: 26, height: 26)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(exercise.name).font(.headline).lineLimit(2)
+                                (Text(exercise.prescription).foregroundColor(.secondary)
+                                    + Text(sets > 0 && !complete ? " · \(sets)/\(store.setCount(exercise)) serie" : "")
+                                        .foregroundColor(WatchStyle.accent))
+                                    .font(.caption2).monospacedDigit()
                             }
                             Spacer(minLength: 0)
-                            if isComplete(exercise) {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                                    .accessibilityLabel("Serie completate")
-                            }
                         }.padding(.vertical, 4)
-                    }.watchCard()
+                    }
+                    .accessibilityValue(store.isComplete(exercise) ? "Serie completate" : "")
+                    .watchCard()
                 }
             } header: { WatchSectionTitle(text: "\(day.exercises.count) esercizi") }
         }
         .onAppear { WorkoutSurface.save(id: day.id, name: day.name, count: day.exercises.count) }
         .navigationTitle(day.name)
-    }
-    private func isComplete(_ exercise: WatchExercise) -> Bool {
-        let draft = store.draft(for: exercise)
-        let count = draft.singleMode ? exercise.repetitions.count : draft.sets.count
-        return count > 0 && (0..<count).allSatisfy { store.state.sync.completed[exercise.id]?.contains($0) == true }
     }
 }
 
@@ -167,7 +196,7 @@ struct SyncSummaryView: View {
             Label(store.reachable ? "iPhone disponibile" : "iPhone non disponibile",
                   systemImage: store.reachable ? "iphone.radiowaves.left.and.right" : "iphone.slash")
                 .font(.caption.weight(.medium))
-                .foregroundStyle(store.reachable ? Color.green : WatchStyle.accent)
+                .foregroundStyle(store.reachable ? WatchStyle.success : WatchStyle.accent)
             if let snapshot = store.state.sync.snapshot {
                 Text("Scheda ricevuta \(snapshot.generatedAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption2).foregroundStyle(.secondary)
@@ -199,7 +228,7 @@ struct WatchQueueView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
                         Image(systemName: item.receipt?.status == .saved ? "checkmark.circle.fill" : "clock.arrow.circlepath")
-                            .foregroundStyle(item.receipt?.status == .saved ? .green : WatchStyle.accent)
+                            .foregroundStyle(item.receipt?.status == .saved ? WatchStyle.success : WatchStyle.accent)
                         Text(Date(timeIntervalSince1970: item.recording.timestamp / 1000), style: .time)
                             .font(.caption2).foregroundStyle(.secondary)
                     }
@@ -211,7 +240,7 @@ struct WatchQueueView: View {
                             .font(.caption.monospacedDigit())
                     }
                     Text(message(item)).font(.caption2)
-                        .foregroundStyle(item.receipt?.status == .saved ? .green : WatchStyle.accent)
+                        .foregroundStyle(item.receipt?.status == .saved ? WatchStyle.success : WatchStyle.accent)
                 }.padding(.vertical, 4).watchCard()
             }
             Button { store.sync() } label: {
@@ -228,19 +257,30 @@ struct RestStatusView: View {
     @EnvironmentObject private var store: WatchWorkoutStore
     var body: some View {
         if let deadline = store.state.sync.restDeadline {
-            VStack(spacing: 8) {
-                Label("Recupero", systemImage: "timer").font(.caption.weight(.semibold)).foregroundStyle(WatchStyle.accent)
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    VStack(spacing: 8) {
-                        if deadline > context.date {
-                            Text(deadline, style: .timer)
-                                .font(.system(.largeTitle, design: .rounded, weight: .semibold)).monospacedDigit()
-                        } else {
-                            Label("Recupero terminato", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.headline)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let left = deadline.timeIntervalSince(context.date)
+                VStack(spacing: 8) {
+                    ZStack {
+                        WatchRing(fraction: left > 0 ? left / store.restTotal : 1, lineWidth: 7,
+                                  color: left > 0 ? WatchStyle.accent : WatchStyle.success)
+                        VStack(spacing: 0) {
+                            if left > 0 {
+                                Text(deadline, style: .timer)
+                                    .font(.system(.title, design: .rounded, weight: .bold)).monospacedDigit()
+                                    .multilineTextAlignment(.center)
+                                Text("Recupero").font(.caption2.weight(.semibold)).foregroundStyle(WatchStyle.accent)
+                            } else {
+                                Image(systemName: "checkmark").font(.title2.weight(.bold)).foregroundStyle(WatchStyle.success)
+                                Text("Si riparte!").font(.caption.weight(.semibold))
+                            }
                         }
-                        Button(deadline > context.date ? "Interrompi" : "Chiudi") { store.stopRest() }
-                            .font(.caption).buttonStyle(.borderless)
                     }
+                    .frame(width: 112, height: 112)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(left > 0 ? "Recupero in corso" : "Recupero terminato")
+                    Button(left > 0 ? "Interrompi" : "Chiudi") { store.stopRest() }
+                        .font(.caption.weight(.semibold)).buttonStyle(.borderless)
+                        .foregroundStyle(left > 0 ? WatchStyle.accent : .primary)
                 }
             }.frame(maxWidth: .infinity).padding(.vertical, 8)
         }

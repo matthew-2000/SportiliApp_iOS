@@ -28,7 +28,15 @@ final class WatchWorkoutStore: NSObject, ObservableObject, UNUserNotificationCen
             state.sync.snapshot = WatchFixtures.snapshot
 #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--watch-screen=timer") {
-                state.sync.restDeadline = Date().addingTimeInterval(90)
+                state.sync.restDeadline = Date().addingTimeInterval(62)
+                UserDefaults.standard.set(90.0, forKey: Self.restTotalKey)
+            }
+            if ProcessInfo.processInfo.arguments.contains("--watch-self-check") == false {
+                state.sync.completed = ["a/panca": [0, 1], "a/curl": [0, 1, 2]]
+                if ProcessInfo.processInfo.arguments.contains("--watch-screen=single") {
+                    state.drafts["a/curl"] = WatchDraft(singleMode: true, single: 12, sets: [])
+                    state.sync.completed["a/curl"] = [0]
+                }
             }
 #endif
         } else {
@@ -98,6 +106,22 @@ final class WatchWorkoutStore: NSObject, ObservableObject, UNUserNotificationCen
         sync()
         return true
     }
+    static let restTotalKey = "watch.rest.total"
+    // Length of the running rest, kept only on the Watch to draw the countdown ring.
+    var restTotal: Double { max(5, UserDefaults.standard.double(forKey: Self.restTotalKey)) }
+    func setCount(_ exercise: WatchExercise) -> Int {
+        let draft = draft(for: exercise)
+        return draft.singleMode ? exercise.repetitions.count : draft.sets.count
+    }
+    func doneSets(_ exercise: WatchExercise) -> Int {
+        let count = setCount(exercise)
+        return (state.sync.completed[exercise.id] ?? []).filter { $0 < count }.count
+    }
+    func isComplete(_ exercise: WatchExercise) -> Bool {
+        let count = setCount(exercise)
+        return count > 0 && doneSets(exercise) == count
+    }
+    func doneExercises(_ day: WatchDay) -> Int { day.exercises.filter(isComplete).count }
     func toggleCompleted(_ exercise: WatchExercise, index: Int) {
         update {
             var done = $0.sync.completed[exercise.id] ?? []
@@ -150,6 +174,7 @@ final class WatchWorkoutStore: NSObject, ObservableObject, UNUserNotificationCen
         let duration = max(5, min(3600, seconds))
         let deadline = Date().addingTimeInterval(duration)
         guard update({ $0.sync.restDeadline = deadline }) else { return }
+        UserDefaults.standard.set(duration, forKey: Self.restTotalKey)
         cancelNotification()
         let center = UNUserNotificationCenter.current()
         let scheduledID = "sportili-rest." + UUID().uuidString
