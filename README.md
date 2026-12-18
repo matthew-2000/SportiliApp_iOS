@@ -1,46 +1,30 @@
-# Welcome to SportiliApp iOS! 🚀
+# SportiliApp iOS
 
-SportiliApp iOS is my passion project, designed to help you manage your gym workout plans effortlessly! 💪 This app offers a seamless way to keep track of your exercises and stay motivated.
+App Swift/SwiftUI per schede di allenamento, esercizi, note, pesi e avvisi, con companion Apple Watch e widget. Accesso tramite codice; backend Firebase condiviso con Android. Non contiene l'admin Android.
 
-## What Can You Do?
+## Avvio
 
-- **Organize Your Workouts:** Easily view exercises grouped by training days—no more confusion!
-- **Muscle Group Magic:** Access exercises sorted by muscle groups for each day—target your gains effectively!
-- **All the Details:** Each exercise provides essential information:
-  - 📋 Exercise Name
-  - 🔁 Repetitions
-  - 📏 Sets
-  - ⏱️ Rest Time
-  - 📝 Personal Trainer Notes
+Aprire `SportiliApp.xcodeproj` in Xcode, selezionare lo schema `SportiliApp` e un dispositivo o simulatore compatibile. Le dipendenze Swift Package Manager sono definite nel progetto: risolverle senza aggiornarle per attività non correlate. Per cartelle sincronizzate serve Xcode 16+; deployment target, versioni e firma sono definiti nel progetto. Per Watch e provisioning vedere le guide dedicate sotto.
 
-## Tech Stack: The Cool Stuff Behind the Scenes
+## Mappa del codice
 
-- **SwiftUI:** For a beautiful and intuitive user interface that makes your workout experience enjoyable.
-- **Firebase:** Powering the backend to ensure everything runs smoothly.
+| Area | Punto di ingresso |
+| --- | --- |
+| Avvio e tema | `SportiliApp/SportiliAppApp.swift` |
+| Accesso con codice | `SportiliApp/LoginView.swift` |
+| Navigazione e scheda | `SportiliApp/User/ContentView.swift`, `HomeView.swift`, `DayView.swift` |
+| Caricamento scheda | `SportiliApp/Model/Scheda.swift`, `SchedaViewModel.swift` |
+| Esercizio e dati Firebase | `SportiliApp/User/EsercizioView.swift`, `SportiliApp/Model/ExerciseDetailViewModel.swift` |
+| Editor, progressi e timer UI | `PhoneFeatures/` |
+| Avvisi e impostazioni | `SportiliApp/User/AlertsView.swift`, `SettingsView.swift`, `SportiliApp/Model/AlertsViewModel.swift` |
+| Bridge iPhone/Watch e superfici native | `PhoneCompanion/`, `CompanionShared/`, `SurfaceShared/` |
+| Companion ed estensioni | `SportiliWatch/`, `SportiliWidgets/` |
 
-## Prerequisites: What You Need
+## Guide da leggere quando pertinenti
 
-- An iPhone with a recent iOS version (the project uses Xcode's recommended deployment target) (optional: Apple Watch for the companion app)
-- Internet connection to keep you connected to your fitness journey
+- [Test e fixture locali](Tests/README.md): scegliere il controllo relativo alla modifica.
+- [Pesi multi-serie e compatibilità legacy](Tests/WeightSessions.md).
+- [Protocollo Watch, sincronizzazione, test e limiti](Tests/WatchCompanion.md).
+- [Timer persistente, notifiche, Live Activity, widget e provisioning](Tests/NativeSurfaces.md).
 
-## Getting Started: Join the Fun!
-
-1. **Clone the Repository:**
-   ```bash
-   git clone https://github.com/matthew-2000/SportiliApp_iOS.git
-2. Open in Xcode: Launch Xcode and load the project.
-3. Install Dependencies: Ensure all dependencies are up to date for a smooth experience.
-4. Run the App: Launch it on your device or simulator and get ready to crush your workouts! 💦
-
-## Join the Team!
-Want to help make SportiliApp even better? Fantastic! Feel free to open an issue or submit a pull request. Your contributions are always welcome!
-
-## License
-
-This project is licensed under the MIT License.
-
-## Contact
-
-Got questions, suggestions, or just want to chat about fitness? Reach out at [matteo.ercolino01@gmail.com]. I’d love to hear from you! 📬
-
-Ready to elevate your workout game? Let’s get started! 🏋️‍♂️
+Nel workspace completo, la suite condivisa è in `../SportiliApp_Android/firebase-compatibility/`. Prima di cambiare contratti Firebase, controllare lettori/scrittori Android e admin e le versioni già installate. Una prova con fixture locali non dimostra il funzionamento del backend o la distribuzione negli store.
