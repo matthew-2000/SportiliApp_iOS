@@ -350,10 +350,8 @@ struct ExerciseProgressScreen: View {
             if !metrics.isEmpty {
             Section {
                 if metrics.count > 1 {
-                    Picker("Grafico", selection: $metric) {
-                        ForEach(metrics) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    SportiliSegmented(title: "Grafico", options: metrics.map { ($0, $0.rawValue) },
+                                      selection: Binding(get: { current }, set: { metric = $0 }))
                 }
                 Text(current.caption).font(SportiliTypography.metadata).foregroundStyle(SportiliPalette.onSurfaceMuted)
                 if points.isEmpty {
@@ -361,10 +359,8 @@ struct ExerciseProgressScreen: View {
                 } else {
                     TimeProgressChart(points: points, metric: current).id("\(current.rawValue)-\(range.rawValue)")
                 }
-                Picker("Periodo", selection: $range) {
-                    ForEach(ProgressRange.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                SportiliSegmented(title: "Periodo", options: ProgressRange.allCases.map { ($0, $0.rawValue) },
+                                  selection: $range)
             }
             }
             Section(header: Text("Storico").font(SportiliTypography.label),

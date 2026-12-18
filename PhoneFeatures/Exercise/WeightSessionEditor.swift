@@ -132,11 +132,10 @@ struct WeightSessionEditor: View {
                     }
                     .padding(.vertical, 2)
                     if context.session == nil {
-                        Picker("Modalità", selection: $mode) {
-                            Text("Peso singolo").tag(WeightMode.single)
-                            Text("Pesi per serie").tag(WeightMode.sets)
-                        }
-                        .pickerStyle(.segmented)
+                        SportiliSegmented(title: "Modalità",
+                                          options: [(WeightMode.single, "Peso singolo"), (WeightMode.sets, "Pesi per serie")],
+                                          selection: $mode)
+                        .padding(.top, 6)
                         .onChange(of: mode) { _ in focused = nil; error = nil }
                     }
                 }
@@ -157,33 +156,29 @@ struct WeightSessionEditor: View {
                         )
                         .onChange(of: single.weightInput) { _ in single.weightError = nil }
                         if let lastWeight {
-                            Button { single.weightInput = editableKg(lastWeight) } label: {
-                                Label("Usa ultimo peso · \(formatKg(lastWeight)) kg", systemImage: "arrow.uturn.backward")
-                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            SportiliChipButton(title: "Usa ultimo peso · \(formatKg(lastWeight)) kg",
+                                               systemImage: "arrow.uturn.backward") {
+                                single.weightInput = editableKg(lastWeight)
                             }
-                            .buttonStyle(.bordered)
-                            .tint(SportiliPalette.brandAccent)
                         }
                     } footer: {
                         Text("Un solo peso per l’esercizio, come nello storico. Usa − e + per cambiarlo di 2,5 kg.")
                             .font(SportiliTypography.bodySmall)
                     }
+                    .listRowBackground(SportiliPalette.surface)
                     .disabled(isSaving)
                 } else if context.session == nil, let previous = lastCompatible {
                     Section {
-                        Button {
+                        SportiliChipButton(title: "Usa gli ultimi pesi", systemImage: "arrow.uturn.backward") {
                             for index in rows.indices { rows[index].weight = editableKg(previous.sets[index].weight) }
                             error = nil
-                        } label: {
-                            Label("Usa gli ultimi pesi", systemImage: "arrow.uturn.backward")
-                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(SportiliPalette.brandAccent)
                     } footer: {
                         Text("Ultima volta con queste ripetizioni: \(EsercizioView.summaryDateFormatter.string(from: previous.date))")
                             .font(SportiliTypography.bodySmall)
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                     .disabled(isSaving)
                 }
 
@@ -224,10 +219,15 @@ struct WeightSessionEditor: View {
                                     .accessibilityLabel("Rimuovi serie \(index + 1)")
                                 }
                             }
-                        }.disabled(isSaving)
+                        }
+                        .listRowBackground(SportiliPalette.surface)
+                        .disabled(isSaving)
                     }
                     if rows.count < 20 {
-                        Button("Aggiungi serie") { rows.append(WeightSetDraft(reps: "", weight: "")) }.disabled(isSaving)
+                        Button("Aggiungi serie") { rows.append(WeightSetDraft(reps: "", weight: "")) }
+                            .font(SportiliTypography.label)
+                            .listRowBackground(SportiliPalette.surface)
+                            .disabled(isSaving)
                     }
                     Text("Compila tutte le serie prima di salvare. Usa − e + per cambiare il peso di 2,5 kg; per i decimali va bene la virgola o il punto.")
                         .font(SportiliTypography.bodySmall)
@@ -236,6 +236,8 @@ struct WeightSessionEditor: View {
                 }
                 if isSaving { ProgressView("Salvataggio pesi…") }
             }
+            .scrollContentBackground(.hidden)
+            .background(SportiliPalette.background)
             .onChange(of: single.weightDialogMode) { newMode in
                 if newMode == .hidden { dismiss() }
             }
